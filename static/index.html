@@ -24,7 +24,7 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -141,10 +141,10 @@
           </div>
           <h3>GNINA v1.3 Deep-Learning CNN</h3>
           <p class="card-help" style="margin-bottom:0.5rem">Adds true <code>CNNscore</code>, <code>CNNaffinity</code> &amp; <code>CNN_VS</code> scoring via <code>gnina/gnina:latest</code> (4 vCPU / 8 GiB, <code>--no_gpu</code> CPU or GPU).</p>
-          <p class="env-note" id="proCostBreakdown">Raw GCP est.: $0.0139 × 2.0 markup = <strong>$0.0278 / run</strong> (us-central1 request-based billing). Recommended billing: <strong>$5 prepaid credit packs via Stripe</strong>.</p>
+          <p class="env-note" id="proCostBreakdown">Raw GCP est.: $0.0139 × 2.0 markup = <strong>$0.0278 / run</strong> (us-central1 request-based billing). Recommended billing: <strong>₹420 (~$5) prepaid credit packs via Razorpay</strong> (UPI / cards / netbanking).</p>
           <div class="tile-actions" style="margin-top:0.75rem">
             <button type="button" class="btn-primary btn-sm" id="btnPickPro">Select Pro GNINA (2× Cost)</button>
-            <button type="button" class="btn-outline btn-sm" id="btnCheckoutPro">Card Billing Setup (Stripe)</button>
+            <button type="button" class="btn-outline btn-sm" id="btnCheckoutPro">Buy ₹420 Pack (Razorpay)</button>
           </div>
         </article>
       </div>
@@ -591,6 +591,7 @@
   </footer>
 
   <script src="https://3Dmol.org/build/3Dmol-min.js" defer></script>
-  <script src="app.js?v=7"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

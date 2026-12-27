@@ -928,7 +928,7 @@ function updateProCostEstimate() {
   const brkEl = $("proCostBreakdown");
   if (estEl) estEl.innerHTML = `$${price2x.toFixed(price2x < 0.1 ? 3 : 2)} <span class="opt">/ est. run</span>`;
   if (brkEl) {
-    brkEl.innerHTML = `${nLig} lig × ${runs} run(s) × exh ${exh} (~${Math.round(estSec)}s) · Raw GCP est.: <strong>$${rawUsd.toFixed(4)}</strong> × <strong>2.0</strong> markup = <strong>$${price2x.toFixed(4)}</strong> (us-central1). Recommended: <strong>$5 prepaid credit packs via Stripe</strong>.`;
+    brkEl.innerHTML = `${nLig} lig × ${runs} run(s) × exh ${exh} (~${Math.round(estSec)}s) · Raw GCP est.: <strong>$${rawUsd.toFixed(4)}</strong> × <strong>2.0</strong> markup = <strong>$${price2x.toFixed(4)}</strong> (us-central1). Recommended: <strong>₹420 (~$5) prepaid credit packs via Razorpay</strong>.`;
   }
 }
 
@@ -960,19 +960,45 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("btnCheckoutPro")?.addEventListener("click", async () => {
     try {
-      const res = await fetch("/api/create-checkout-session", {
+      const res = await fetch("/api/razorpay/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          amount_inr: 420,
           num_ligands: Math.max(1, ($("ligandText").value || "").split(/\r?\n/).filter(Boolean).length),
           num_runs: Number($("numRuns").value || 1),
           exhaustiveness: Number($("exhaustiveness").value || 8),
         }),
       });
       const data = await res.json();
-      setStatus(data.message || "Stripe billing setup required before live card charging.", data.status === "stripe_ready" ? "success" : "info");
+      if (res.status === 200 && data.order_id && typeof window.Razorpay !== "undefined") {
+        const rzp = new window.Razorpay({
+          key: data.key_id,
+          amount: data.amount,
+          currency: data.currency,
+          order_id: data.order_id,
+          name: "GNINA Docking & MD Studio",
+          description: "Pro GNINA Credit Pack (2× compute cost)",
+          handler: async function (resp) {
+            const vr = await fetch("/api/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(resp),
+            });
+            const vd = await vr.json();
+            if (vd.verified) {
+              setStatus(`Payment verified (${vd.payment_id}). Pro GNINA credits activated!`, "success");
+            } else {
+              setStatus(`Payment verification failed: ${vd.error || "Unknown error"}`, "error");
+            }
+          },
+        });
+        rzp.open();
+        return;
+      }
+      setStatus(data.message || "Razorpay setup required before live payments.", "info");
     } catch (_) {
-      setStatus("Card billing uses Stripe Checkout (`STRIPE_SECRET_KEY` on Cloud Run). Recommended: $5 prepaid credit packs to cover ~150+ GNINA runs.", "info");
+      setStatus("Razorpay uses RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in Google Cloud Secret Manager on Cloud Run.", "info");
     }
   });
 

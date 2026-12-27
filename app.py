@@ -14,12 +14,16 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
+import hmac
 import json
 import mimetypes
 import os
 import re
+import time
 import traceback
 import urllib.parse
+import urllib.request
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -70,6 +74,7 @@ PRICING_CONFIG: Dict[str, Any] = {
         "est_seconds_per_run_exh8": 120,
         "markup_multiplier": 2.0,
         "stripe_credit_pack_usd": 5.0,
+        "razorpay_credit_pack_inr": 420.0,
     },
 }
 
@@ -91,8 +96,9 @@ def estimate_run_cost(num_ligands: int = 1, num_runs: int = 1, exhaustiveness: i
         "pro_user_price_2x_usd": round(billed_price_2x, 4),
         "markup_multiplier": pro["markup_multiplier"],
         "stripe_configured": bool(os.environ.get("STRIPE_SECRET_KEY")),
+        "razorpay_configured": bool(os.environ.get("RAZORPAY_KEY_ID") and os.environ.get("RAZORPAY_KEY_SECRET")),
         "gnina_pro_url_configured": bool(os.environ.get("GNINA_PRO_API_URL")),
-        "note": "Estimate based on us-central1 request-based Cloud Run rates. Sell prepaid $5 credit packs via Stripe to avoid fixed $0.30/txn card fees.",
+        "note": "Estimate based on us-central1 request-based Cloud Run rates. Use Razorpay prepaid credit packs (₹420 ≈ $5) or Stripe ($5) to avoid fixed per-txn fees.",
     }
 
 
@@ -243,6 +249,77 @@ class PipelineHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         try:
+            if parsed.path == "/api/razorpay/create-order":
+                body = self._read_json_body()
+                key_id = os.environ.get("RAZORPAY_KEY_ID", "").strip()
+                key_secret = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
+                if not key_id or not key_secret:
+                    self._send_json({
+                        "status": "razorpay_not_configured",
+                        "message": (
+                            "Razorpay is not active yet. Store RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in "
+                            "Google Cloud Secret Manager and attach them to Cloud Run (`gnina-md-studio`) to enable "
+                            "live ₹420 (~$5) prepaid credit packs via UPI, cards, and netbanking."
+                        ),
+                        "estimate": estimate_run_cost(
+                            int(body.get("num_ligands", 1) or 1),
+                            int(body.get("num_runs", 1) or 1),
+                            int(body.get("exhaustiveness", 8) or 8),
+                        ),
+                    }, status=501)
+                    return
+
+                amount_inr = max(100, min(50000, int(round(float(body.get("amount_inr", 420) or 420)))))
+                order_payload = json.dumps({
+                    "amount": amount_inr * 100,  # paise
+                    "currency": "INR",
+                    "receipt": f"gnina_{int(time.time())}",
+                    "notes": {"product": "GNINA Pro Credit Pack (2x compute cost)"},
+                }).encode("utf-8")
+                auth_b64 = base64.b64encode(f"{key_id}:{key_secret}".encode("utf-8")).decode("ascii")
+                req = urllib.request.Request(
+                    "https://api.razorpay.com/v1/orders",
+                    data=order_payload,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Basic {auth_b64}",
+                    },
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    order = json.loads(r.read().decode("utf-8"))
+                self._send_json({
+                    "status": "order_created",
+                    "key_id": key_id,  # Safe publishable key ID only; never return key_secret!
+                    "order_id": order["id"],
+                    "amount": order["amount"],
+                    "currency": order["currency"],
+                }, status=200)
+                return
+
+            if parsed.path == "/api/razorpay/verify":
+                body = self._read_json_body()
+                key_secret = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
+                order_id = str(body.get("razorpay_order_id", "")).strip()
+                payment_id = str(body.get("razorpay_payment_id", "")).strip()
+                signature = str(body.get("razorpay_signature", "")).strip()
+                if not key_secret:
+                    self._send_json({"verified": False, "error": "Razorpay secret not configured."}, status=501)
+                    return
+                if not order_id or not payment_id or not signature:
+                    self._send_json({"verified": False, "error": "Missing Razorpay payment fields."}, status=400)
+                    return
+                expected = hmac.new(
+                    key_secret.encode("utf-8"),
+                    f"{order_id}|{payment_id}".encode("utf-8"),
+                    hashlib.sha256,
+                ).hexdigest()
+                if hmac.compare_digest(expected, signature):
+                    self._send_json({"verified": True, "order_id": order_id, "payment_id": payment_id}, status=200)
+                else:
+                    self._send_json({"verified": False, "error": "Signature mismatch."}, status=400)
+                return
+
             if parsed.path == "/api/create-checkout-session":
                 body = self._read_json_body()
                 stripe_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
