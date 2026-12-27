@@ -33,6 +33,89 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+let _progressTimer = null;
+
+function setProgress(pct, subtitle, activeStep = 0, stepDetails = {}, failedStep = 0) {
+  const card = $("progressCard");
+  if (!card) return;
+  card.hidden = false;
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  $("progressPct").textContent = `${clamped}%`;
+  $("progressFill").style.width = `${clamped}%`;
+  $("progressBar").setAttribute("aria-valuenow", String(clamped));
+  $("progressSubtitle").textContent = subtitle || "";
+
+  document.querySelectorAll("#progressSteps li").forEach((li) => {
+    const num = Number(li.getAttribute("data-step"));
+    const badge = li.querySelector(".step-badge");
+    const detail = li.querySelector(".step-detail");
+    li.className = "";
+    if (failedStep && num === failedStep) {
+      li.className = "error";
+      badge.textContent = "!";
+      if (detail) detail.textContent = stepDetails[num] || "Failed";
+    } else if (clamped >= 100 || (activeStep > 0 && num < activeStep)) {
+      li.className = "done";
+      badge.textContent = "✓";
+      if (detail) detail.textContent = stepDetails[num] || "Done";
+    } else if (num === activeStep) {
+      li.className = "active";
+      badge.textContent = String(num);
+      if (detail) detail.textContent = stepDetails[num] || "Working…";
+    } else {
+      badge.textContent = String(num);
+      if (detail) detail.textContent = stepDetails[num] || "Pending";
+    }
+  });
+}
+
+function startSimulatedProgress() {
+  stopSimulatedProgress();
+  const stages = [
+    { t: 0, pct: 12, step: 1, msg: "Fetching & cleaning receptor PDB…" },
+    { t: 2500, pct: 32, step: 2, msg: "Fetching PubChem CID / SMILES & building 3D ligand (ETKDGv3 + MMFF94)…" },
+    { t: 6000, pct: 50, step: 3, msg: "Detecting binding pocket & computing optimal box math…" },
+    { t: 10000, pct: 72, step: 4, msg: "Running docking & ranking binding modes…" },
+    { t: 20000, pct: 86, step: 5, msg: "Merging best complex & computing RDKit ADMET feasibility…" },
+  ];
+  const started = Date.now();
+  setProgress(stages[0].pct, stages[0].msg, stages[0].step);
+  _progressTimer = setInterval(() => {
+    const elapsed = Date.now() - started;
+    let cur = stages[0];
+    for (const st of stages) {
+      if (elapsed >= st.t) cur = st;
+    }
+    const trickle = Math.min(92, cur.pct + Math.floor((elapsed - cur.t) / 4000));
+    setProgress(trickle, cur.msg, cur.step);
+  }, 800);
+}
+
+function stopSimulatedProgress() {
+  if (_progressTimer) {
+    clearInterval(_progressTimer);
+    _progressTimer = null;
+  }
+}
+
+function renderCompletedProgress(report) {
+  stopSimulatedProgress();
+  const ap = report.auto_prep_summary || {};
+  const rec = ap.receptor || {};
+  const lig = (ap.ligands || [])[0] || {};
+  const p = rec.pocket || {};
+  const best = report.best_pose || {};
+  const artCount = Object.keys(report.artifacts || {}).length;
+  setProgress(100, `Complete — Run ${report.run_id} finished all 6 steps.`, 7, {
+    1: rec.chosen_chain ? `Chain ${rec.chosen_chain} (${rec.protein_atoms} atoms, ${rec.waters_removed} waters stripped)` : "Receptor ready",
+    2: lig.name ? `${lig.input_source || "3D SDF"} → ${lig.heavy_atoms} heavy atoms (MMFF E=${lig.mmff_energy_kcal} kcal/mol)` : `${(report.admet_summary || []).length} ligand(s) ready`,
+    3: ap.final_box_center ? `Center (${ap.final_box_center.join(", ")}) Å · Box ${(ap.final_box_size || []).join("×")} Å` : "Grid box configured",
+    4: `${report.total_poses || 0} pose(s) via ${report.engine_used} · Best: ${best.affinity_kcal ?? "—"} kcal/mol`,
+    5: best.ligand ? `${best.ligand} merged · ${(report.admet_summary || []).length} ADMET scorecard(s)` : "Complex & ADMET complete",
+    6: `${artCount} artifacts ready (CHARMM-GUI, ADMET, PyMOL, HTML)`,
+  });
+}
+
 function setStatus(message, kind = "info") {
   const el = $("statusBanner");
   el.hidden = !message;
@@ -131,7 +214,7 @@ async function loadMeta() {
     return;
   }
   try {
-    const res = await fetch("/api/meta");
+    const res = await fetch("/api/meta", { cache: "no-store" });
     const ct = res.headers.get("content-type") || "";
     if (!res.ok || !ct.includes("application/json")) throw new Error("no backend");
     const data = await res.json();
@@ -666,6 +749,7 @@ function readFileAsText(file) {
 async function runDummyModel() {
   const btn = $("btnRunDummy");
   btn.disabled = true;
+  startSimulatedProgress();
   setStatus("Running fast dummy model (12-residue pocket + Aspirin, Ibuprofen, Caffeine)…");
   try {
     if (!state.staticMode) {
@@ -679,6 +763,7 @@ async function runDummyModel() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Dummy run failed");
         renderReport(data);
+        renderCompletedProgress(data);
         setStatus(`Dummy test completed (${data.total_poses} poses ranked via ${data.engine_used}). Best complex: ${data.best_pose?.ligand || "—"}.`, "success");
         $("section-results").scrollIntoView({ behavior: "smooth" });
         return;
@@ -686,17 +771,19 @@ async function runDummyModel() {
       state.staticMode = true;
     }
 
-    // Static hosting mode (Firebase Hosting / GitHub Pages): load real pre-computed dummy run
-    const sRes = await fetch("sample_dummy_run/pipeline_report.json?v=3");
+    const sRes = await fetch("sample_dummy_run/pipeline_report.json?v=6", { cache: "no-store" });
     if (!sRes.ok) throw new Error("Static dummy dataset could not be loaded.");
     const sData = await sRes.json();
     renderReport(sData);
+    renderCompletedProgress(sData);
     setStatus(
-      `Static Web Mode: Loaded real benchmark (${sData.run_id} — ${sData.total_poses} pose(s); best complex: ${sData.best_pose?.ligand || "—"} at ${sData.best_pose?.affinity_kcal ?? "—"} kcal/mol via ${sData.engine_used}). Run locally via the One-Link Linux Installer for custom docking.`,
+      `Static Web Mode: Loaded real benchmark (${sData.run_id} — ${sData.total_poses} pose(s); best complex: ${sData.best_pose?.ligand || "—"} at ${sData.best_pose?.affinity_kcal ?? "—"} kcal/mol via ${sData.engine_used}).`,
       "success"
     );
     $("section-results").scrollIntoView({ behavior: "smooth" });
   } catch (err) {
+    stopSimulatedProgress();
+    setProgress(0, `Error: ${err.message}`, 0, { 1: err.message }, 1);
     setStatus(`Error: ${err.message}`, "error");
   } finally {
     btn.disabled = false;
@@ -705,14 +792,30 @@ async function runDummyModel() {
 
 async function runCustomPipeline(ev) {
   ev.preventDefault();
+  const ligRaw = ($("ligandText").value || "").trim();
+  if (ligRaw) {
+    const lines = ligRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    for (const ln of lines) {
+      if (/^[A-Za-z\s-]+$/.test(ln)) {
+        setProgress(0, "Invalid ligand input — plain ligand names are disabled.", 0, { 2: `Rejected '${ln}': enter a PubChem CID (e.g. 171548) or SMILES` }, 2);
+        setStatus(`Ligand names are disabled ('${ln}'). Enter a numeric PubChem CID (e.g. 171548 for Biotin, 2244 for Aspirin) or a valid SMILES string.`, "error");
+        $("progressCard").scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+    }
+  }
   const btn = $("btnRunCustom");
   btn.disabled = true;
+  startSimulatedProgress();
+  $("progressCard").scrollIntoView({ behavior: "smooth" });
   setStatus("Executing docking, best-complex merge, local ADMET pre-screen, and CHARMM-GUI prep…");
   try {
     if (state.staticMode) {
+      stopSimulatedProgress();
       updateProtocolPreview();
+      setProgress(100, "Static mode: Standard GNINA protocol updated locally.", 6);
       setStatus(
-        "Static Web Mode: Updated your Standard GNINA Protocol script below. Live docking runs require the local Python backend — click 'One-Link Linux Installer' or run `python3 app.py` on your machine.",
+        "Static Web Mode: Updated your Standard GNINA Protocol script below. Live docking runs require the Cloud Run or local Python backend.",
         "info"
       );
       $("section-protocol").scrollIntoView({ behavior: "smooth" });
@@ -792,9 +895,12 @@ async function runCustomPipeline(ev) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Pipeline failed");
     renderReport(data);
+    renderCompletedProgress(data);
     setStatus(`Pipeline run ${data.run_id} finished (${data.total_poses} poses ranked).`, "success");
     $("section-results").scrollIntoView({ behavior: "smooth" });
   } catch (err) {
+    stopSimulatedProgress();
+    setProgress(0, `Error: ${err.message}`, 0, { 2: err.message }, 2);
     setStatus(`Error: ${err.message}`, "error");
   } finally {
     btn.disabled = false;
@@ -835,7 +941,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Auto-load latest completed run (skip /api entirely on static hosts to avoid 404 noise)
   if (!state.staticMode) {
     try {
-      const res = await fetch("/api/latest-report");
+      const res = await fetch("/api/latest-report", { cache: "no-store" });
       const ct = res.headers.get("content-type") || "";
       if (res.ok && ct.includes("application/json")) {
         const data = await res.json();

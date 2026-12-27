@@ -1174,7 +1174,12 @@ def run_pipeline(
     engine_note = ""
 
     if engine_used in ("gnina", "wsl_gnina"):
-        engine_note = "Executed using GNINA with deep-learning CNN scoring."
+        has_gpu = bool(shutil.which("nvidia-smi"))
+        engine_note = (
+            "Executed using GNINA with deep-learning CNN scoring (GPU enabled)."
+            if has_gpu
+            else "Executed using GNINA with deep-learning CNN scoring (CPU mode via --no_gpu)."
+        )
         for lm in ligand_meta:
             for r in range(1, docking_cfg.num_runs + 1):
                 seed = docking_cfg.base_seed + r - 1
@@ -1184,6 +1189,8 @@ def run_pipeline(
                     "-r", docking_cfg.receptor_path,
                     "-l", lm["path"],
                 ]
+                if not has_gpu:
+                    cmd.append("--no_gpu")
                 if docking_cfg.use_autobox and docking_cfg.autobox_ligand:
                     cmd += ["--autobox_ligand", docking_cfg.autobox_ligand, "--autobox_add", str(docking_cfg.autobox_add)]
                 else:

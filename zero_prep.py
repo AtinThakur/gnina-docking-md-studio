@@ -171,44 +171,59 @@ def clean_receptor_and_detect_pocket(
     }
 
 
-def resolve_name_or_smiles(entry: str) -> Tuple[str, str]:
+def resolve_cid_or_smiles(entry: str) -> Tuple[str, str]:
     """
-    Accept either a SMILES string, 'name<TAB/space>SMILES', or a common chemical/drug name
-    (looked up in built-in table first, then PubChem PUG REST API).
+    Accept ONLY:
+      - A numeric PubChem CID (e.g. '171548' or 'CID:171548'), fetched via PubChem PUG REST API
+      - A valid SMILES string (or 'SMILES<TAB/space>label')
+    Plain drug/chemical names are intentionally disabled for scientific reproducibility.
     """
     raw = entry.strip()
     if not raw:
         raise ValueError("Empty ligand entry.")
 
-    # Built-in drug cache first (instant, zero stderr noise, works offline)
-    low = raw.lower()
-    if low in COMMON_DRUG_SMILES:
-        return re.sub(r"[^A-Za-z0-9_-]", "_", low), COMMON_DRUG_SMILES[low]
+    # 1. PubChem CID (e.g. "171548", "CID:171548", "CID 171548")
+    m_cid = re.fullmatch(r"(?:cid[:\s]*)?(\d+)", raw, flags=re.IGNORECASE)
+    if m_cid:
+        cid = m_cid.group(1)
+        url = (
+            f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{cid}"
+            "/property/SMILES,ConnectivitySMILES,IsomericSMILES,CanonicalSMILES,Title/JSON"
+        )
+        req = urllib.request.Request(url, headers={"User-Agent": "GNINA-Docking-MD-Studio/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = json.loads(r.read().decode("utf-8"))
+                props = data["PropertyTable"]["Properties"][0]
+                smi = (
+                    props.get("SMILES")
+                    or props.get("IsomericSMILES")
+                    or props.get("CanonicalSMILES")
+                    or props.get("ConnectivitySMILES")
+                )
+                title = props.get("Title") or f"cid_{cid}"
+                safe_label = f"cid{cid}_{re.sub(r'[^A-Za-z0-9_-]', '_', str(title))[:18]}".strip("_")
+                if smi and Chem.MolFromSmiles(smi) is not None:
+                    return safe_label, smi
+                raise ValueError(f"PubChem CID {cid} returned an invalid SMILES.")
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError(f"Failed to fetch PubChem CID {cid}: {exc}")
 
-    # Format: "SMILES name" or "SMILES\tname"
+    # 2. Format: "SMILES label" or "SMILES\tlabel"
     parts = re.split(r"[\t\s]+", raw, maxsplit=1)
-    if len(parts) == 2 and Chem.MolFromSmiles(parts[0]) is not None:
+    if len(parts) == 2 and not re.fullmatch(r"[A-Za-z-]+", parts[0]) and Chem.MolFromSmiles(parts[0]) is not None:
         return re.sub(r"[^A-Za-z0-9_-]", "_", parts[1])[:32] or "ligand", parts[0]
 
-    # Direct SMILES (skip pure alphabetic words to avoid RDKit stderr parse warnings)
+    # 3. Direct SMILES string (reject pure alphabetic words / names)
     if not re.fullmatch(r"[A-Za-z\s-]+", raw) and Chem.MolFromSmiles(raw) is not None:
         return "ligand", raw
 
-    # PubChem PUG REST lookup by chemical/drug name
-    encoded = urllib.parse.quote(raw)
-    url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{encoded}/property/IsomericSMILES,CanonicalSMILES/JSON"
-    req = urllib.request.Request(url, headers={"User-Agent": "GNINA-Docking-MD-Studio/1.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read().decode("utf-8"))
-            props = data["PropertyTable"]["Properties"][0]
-            smi = props.get("IsomericSMILES") or props.get("CanonicalSMILES")
-            if smi and Chem.MolFromSmiles(smi) is not None:
-                return re.sub(r"[^A-Za-z0-9_-]", "_", low)[:32], smi
-    except Exception as exc:
-        raise ValueError(f"Could not resolve ligand name or SMILES '{raw}' (PubChem lookup failed: {exc})")
-
-    raise ValueError(f"Unrecognized ligand '{raw}'.")
+    raise ValueError(
+        f"Invalid ligand input '{raw}'. Ligand names are disabled — enter a numeric PubChem CID "
+        "(e.g. 171548 for Biotin, 2244 for Aspirin) or a valid SMILES string."
+    )
 
 
 def build_3d_ligand_sdf(name: str, smiles: str, out_dir: Path) -> Dict[str, Any]:
@@ -298,13 +313,15 @@ def prepare_zero_prep_inputs(
     for raw_entry in ligand_entries or []:
         if not raw_entry.strip():
             continue
-        name, smi = resolve_name_or_smiles(raw_entry)
+        name, smi = resolve_cid_or_smiles(raw_entry)
+        source_tag = f"PubChem CID {re.sub(r'[^0-9]', '', raw_entry)}" if re.fullmatch(r"(?:cid[:\s]*)?\d+", raw_entry.strip(), flags=re.IGNORECASE) else "SMILES"
         if name in used_names:
             used_names[name] += 1
             name = f"{name}_{used_names[name]}"
         else:
             used_names[name] = 1
         info = build_3d_ligand_sdf(name, smi, prep_dir)
+        info["input_source"] = source_tag
         final_lig_paths.append(info["sdf_path"])
         lig_summaries.append(info)
         max_lig_box = max(max_lig_box, info["recommended_box_angstrom"])

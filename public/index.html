@@ -24,7 +24,7 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -69,6 +69,28 @@
     <!-- Status Live Region -->
     <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
 
+    <!-- Live Work Progress Tracker -->
+    <section id="progressCard" class="card progress-card" aria-labelledby="progress-heading" hidden>
+      <div class="progress-head">
+        <div>
+          <h3 id="progress-heading" style="margin:0;font-size:1rem">Workflow Progress</h3>
+          <p id="progressSubtitle" class="muted" style="margin:0.15rem 0 0;font-size:0.84rem">Ready to run.</p>
+        </div>
+        <strong id="progressPct" class="progress-pct">0%</strong>
+      </div>
+      <div class="progress-track" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Docking pipeline progress">
+        <div id="progressFill" class="progress-fill" style="width:0%"></div>
+      </div>
+      <ol id="progressSteps" class="step-list">
+        <li data-step="1"><span class="step-badge">1</span> <div><strong>Receptor Fetch &amp; Clean</strong> <span class="step-detail muted">Pending</span></div></li>
+        <li data-step="2"><span class="step-badge">2</span> <div><strong>PubChem CID / SMILES → 3D Ligand</strong> <span class="step-detail muted">Pending</span></div></li>
+        <li data-step="3"><span class="step-badge">3</span> <div><strong>Pocket Detection &amp; Box Math</strong> <span class="step-detail muted">Pending</span></div></li>
+        <li data-step="4"><span class="step-badge">4</span> <div><strong>Docking &amp; Pose Ranking</strong> <span class="step-detail muted">Pending</span></div></li>
+        <li data-step="5"><span class="step-badge">5</span> <div><strong>Best Complex &amp; ADMET Feasibility</strong> <span class="step-detail muted">Pending</span></div></li>
+        <li data-step="6"><span class="step-badge">6</span> <div><strong>CHARMM-GUI, PyMOL &amp; Server Exports</strong> <span class="step-detail muted">Pending</span></div></li>
+      </ol>
+    </section>
+
     <!-- Hero / Quick-Start Section -->
     <section class="hero card" aria-labelledby="hero-heading">
       <div class="hero-content">
@@ -109,7 +131,7 @@
         <!-- Docking Card -->
         <fieldset class="card form-card">
           <legend>GNINA / Vina Docking Parameters <span class="badge badge-success">Zero-Prep Enabled</span></legend>
-          <p class="card-help"><strong>No prep needed:</strong> just enter a <strong>PDB ID</strong> (e.g. <code>1STP</code>) and a <strong>drug name or SMILES</strong> (e.g. <code>biotin</code>, <code>aspirin</code>), or upload your own files. Leave center/size untouched — our server auto-cleans the protein, builds 3D ligands (ETKDGv3 + MMFF94), and computes the optimal binding-pocket box!</p>
+          <p class="card-help"><strong>No prep needed:</strong> enter a <strong>4-letter PDB ID</strong> (e.g. <code>1STP</code>) and a <strong>PubChem CID</strong> (e.g. <code>171548</code>) or exact <strong>SMILES</strong> string (one per line). Plain ligand names are disabled for reproducibility. Leave center/size untouched for automatic pocket math!</p>
 
           <div class="field-row">
             <div class="field">
@@ -123,8 +145,8 @@
           </div>
 
           <div class="field">
-            <label for="ligandText">Ligand Name(s) or SMILES <span class="def">(one per line · auto-3D + MMFF94)</span></label>
-            <textarea id="ligandText" rows="2" placeholder="e.g. biotin&#10;or CC(=O)Oc1ccccc1C(=O)O aspirin" style="width:100%;padding:0.5rem 0.6rem;border-radius:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:Consolas,monospace;font-size:0.84rem"></textarea>
+            <label for="ligandText">PubChem CID(s) or SMILES <span class="def">(one per line · no ligand names)</span></label>
+            <textarea id="ligandText" rows="2" placeholder="e.g. 171548&#10;or O=C(O)CCCC[C@@H]1SC[C@@H]2NC(=O)N[C@H]12" style="width:100%;padding:0.5rem 0.6rem;border-radius:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:Consolas,monospace;font-size:0.84rem"></textarea>
           </div>
 
           <div class="field checkbox-field" style="margin-bottom:0.65rem">
@@ -539,6 +561,6 @@
   </footer>
 
   <script src="https://3Dmol.org/build/3Dmol-min.js" defer></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

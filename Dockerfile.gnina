@@ -1,0 +1,37 @@
+# True GNINA v1.3 Deep-Learning CNN Docking Container (Cloud Run 8 GiB / 4 vCPU or GPU)
+# Build & deploy with:
+#   gcloud run deploy gnina-md-studio --source . --region us-central1 --allow-unauthenticated \
+#     --port 8080 --memory 8Gi --cpu 4 --timeout 300 \
+#     --set-env-vars USE_GNINA=1
+# (Note: rename or pass via `docker build -f Dockerfile.gnina .` or Cloud Build config)
+FROM gnina/gnina:latest
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+      ca-certificates curl openbabel libopenbabel-dev python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Also install AutoDock Vina v1.2.7 as an optional empirical engine
+RUN curl -fL --retry 3 -o /usr/local/bin/vina \
+      https://github.com/ccsb-scripps/AutoDock-Vina/releases/download/v1.2.7/vina_1.2.7_linux_x86_64 \
+    && chmod +x /usr/local/bin/vina
+
+RUN pip3 install --no-cache-dir --break-system-packages \
+      rdkit biopython numpy pandas scipy requests || \
+    pip3 install --no-cache-dir \
+      rdkit biopython numpy pandas scipy requests
+
+WORKDIR /app
+COPY pipeline.py zero_prep.py app.py cli.py references.json /app/
+COPY static /app/static
+COPY dummy_data /app/dummy_data
+COPY benchmark_1stp /app/benchmark_1stp
+
+RUN mkdir -p /app/outputs /app/uploads
+
+ENV PORT=8080
+EXPOSE 8080
+CMD ["sh", "-c", "python3 app.py --host 0.0.0.0 --port ${PORT}"]
