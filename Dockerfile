@@ -19,7 +19,7 @@ RUN curl -fL --retry 3 -o /usr/local/bin/vina \
 RUN pip install --no-cache-dir rdkit biopython numpy pandas scipy requests
 
 WORKDIR /app
-COPY pipeline.py app.py cli.py references.json /app/
+COPY pipeline.py zero_prep.py app.py cli.py references.json /app/
 COPY static /app/static
 COPY dummy_data /app/dummy_data
 COPY benchmark_1stp /app/benchmark_1stp

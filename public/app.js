@@ -189,11 +189,17 @@ function renderReport(report) {
   const best = report.best_pose || {};
   $("resultsSubtitle").textContent = `Run ID: ${report.run_id} · Generated ${new Date(report.generated_at).toLocaleString()}`;
 
-  // Engine callout
+  // Engine callout (+ zero-prep background math summary if present)
   const callout = $("engineCallout");
   callout.hidden = false;
   callout.className = "callout" + (report.engine_used.includes("gnina") ? " ok" : "");
-  callout.textContent = report.engine_note || `Engine used: ${report.engine_used}`;
+  let noteTxt = report.engine_note || `Engine used: ${report.engine_used}`;
+  if (report.auto_prep_summary) {
+    const r = report.auto_prep_summary.receptor || {};
+    const p = r.pocket || {};
+    noteTxt += ` | Auto-Prep: Chain ${r.chosen_chain || "?"} (${r.protein_atoms || 0} atoms), stripped ${r.waters_removed || 0} waters & ${r.solvents_ions_removed || 0} ions/solvents, pocket=${p.detected_ligand || p.mode}, box center (${(report.auto_prep_summary.final_box_center || []).join(", ")}) Å, size (${(report.auto_prep_summary.final_box_size || []).join(" × ")}) Å.`;
+  }
+  callout.textContent = noteTxt;
 
   // KPIs
   $("kpiLigand").textContent = best.ligand || "—";
@@ -725,6 +731,10 @@ async function runCustomPipeline(ev) {
 
     const payload = {
       docking: {
+        pdb_id: ($("pdbId").value || "").trim(),
+        receptor_chain: ($("receptorChain").value || "").trim(),
+        ligand_text: ($("ligandText").value || "").trim(),
+        auto_box_math: $("autoBoxMath").checked,
         receptor_upload: recUpload,
         ligand_uploads: ligUploads,
         exhaustiveness: Number($("exhaustiveness").value || 8),

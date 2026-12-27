@@ -24,7 +24,7 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -108,16 +108,37 @@
       <form id="pipelineForm" class="form-grid" novalidate>
         <!-- Docking Card -->
         <fieldset class="card form-card">
-          <legend>GNINA Docking Parameters</legend>
-          <p class="card-help">Upload custom receptor/ligand files, or leave blank to use the tiny built-in dummy system.</p>
+          <legend>GNINA / Vina Docking Parameters <span class="badge badge-success">Zero-Prep Enabled</span></legend>
+          <p class="card-help"><strong>No prep needed:</strong> just enter a <strong>PDB ID</strong> (e.g. <code>1STP</code>) and a <strong>drug name or SMILES</strong> (e.g. <code>biotin</code>, <code>aspirin</code>), or upload your own files. Leave center/size untouched — our server auto-cleans the protein, builds 3D ligands (ETKDGv3 + MMFF94), and computes the optimal binding-pocket box!</p>
 
           <div class="field-row">
             <div class="field">
-              <label for="receptorFile">Receptor PDB <span class="opt">(optional)</span></label>
+              <label for="pdbId">PDB ID <span class="def">(auto-fetch from RCSB)</span></label>
+              <input id="pdbId" type="text" maxlength="4" placeholder="e.g. 1STP, 3PTB, 1HSG">
+            </div>
+            <div class="field">
+              <label for="receptorChain">Chain <span class="opt">(blank = first chain)</span></label>
+              <input id="receptorChain" type="text" maxlength="2" placeholder="e.g. A">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ligandText">Ligand Name(s) or SMILES <span class="def">(one per line · auto-3D + MMFF94)</span></label>
+            <textarea id="ligandText" rows="2" placeholder="e.g. biotin&#10;or CC(=O)Oc1ccccc1C(=O)O aspirin" style="width:100%;padding:0.5rem 0.6rem;border-radius:7px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font-family:Consolas,monospace;font-size:0.84rem"></textarea>
+          </div>
+
+          <div class="field checkbox-field" style="margin-bottom:0.65rem">
+            <input id="autoBoxMath" type="checkbox" checked>
+            <label for="autoBoxMath"><strong>Auto-compute pocket center &amp; box size</strong> from co-crystallized ligand (or blind centroid if apo)</label>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="receptorFile">Or Upload Receptor PDB <span class="opt">(optional)</span></label>
               <input id="receptorFile" type="file" accept=".pdb,.ent">
             </div>
             <div class="field">
-              <label for="ligandFiles">Ligand SDF(s) <span class="opt">(optional, multi)</span></label>
+              <label for="ligandFiles">Or Upload Ligand SDF(s) <span class="opt">(optional, multi)</span></label>
               <input id="ligandFiles" type="file" accept=".sdf,.mol" multiple>
             </div>
           </div>
@@ -518,6 +539,6 @@
   </footer>
 
   <script src="https://3Dmol.org/build/3Dmol-min.js" defer></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

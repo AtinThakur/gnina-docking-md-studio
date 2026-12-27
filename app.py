@@ -38,6 +38,7 @@ from pipeline import (
     run_dummy_test,
     run_pipeline,
 )
+from zero_prep import prepare_zero_prep_inputs
 
 STATIC_DIR = BASE_DIR / "static"
 UPLOADS_DIR = BASE_DIR / "uploads"
@@ -200,7 +201,13 @@ class PipelineHTTPHandler(BaseHTTPRequestHandler):
                 c_in = body.get("charmm", {})
                 a_in = body.get("admet", {})
 
-                # Handle uploaded receptor/ligands or fallback to dummy files if requested
+                # Handle uploaded receptor/ligands OR zero-prep PDB ID + SMILES/drug names!
+                pdb_id = str(d_in.get("pdb_id", "") or "").strip()
+                receptor_chain = str(d_in.get("receptor_chain", "") or "").strip()
+                ligand_text = str(d_in.get("ligand_text", "") or "").strip()
+                ligand_entries = [l.strip() for l in ligand_text.splitlines() if l.strip()]
+                auto_prep_summary = None
+
                 rec_path = d_in.get("receptor_path", "")
                 if d_in.get("receptor_upload"):
                     rec_path = _save_uploaded_file(d_in["receptor_upload"])
@@ -209,7 +216,26 @@ class PipelineHTTPHandler(BaseHTTPRequestHandler):
                 for lu in d_in.get("ligand_uploads") or []:
                     lig_paths.append(_save_uploaded_file(lu))
 
-                if not rec_path or not lig_paths:
+                auto_box = bool(d_in.get("auto_box_math", False))
+
+                if pdb_id or ligand_entries or (auto_box and rec_path):
+                    prep_out = prepare_zero_prep_inputs(
+                        out_dir=UPLOADS_DIR,
+                        pdb_id=pdb_id,
+                        receptor_chain=receptor_chain,
+                        receptor_path=rec_path,
+                        ligand_entries=ligand_entries,
+                        ligand_paths=lig_paths,
+                    )
+                    rec_path = prep_out["receptor_path"]
+                    lig_paths = prep_out["ligand_paths"]
+                    auto_prep_summary = prep_out["summary"]
+                    if auto_box or d_in.get("center_x") in (None, "", 0, 0.0):
+                        cx, cy, cz = prep_out["center"]
+                        sx, sy, sz = prep_out["box_size"]
+                        d_in["center_x"], d_in["center_y"], d_in["center_z"] = cx, cy, cz
+                        d_in["size_x"], d_in["size_y"], d_in["size_z"] = sx, sy, sz
+                elif not rec_path or not lig_paths:
                     dummy = build_dummy_model()
                     rec_path = rec_path or dummy["receptor_path"]
                     lig_paths = lig_paths or dummy["ligand_paths"]
@@ -274,6 +300,8 @@ class PipelineHTTPHandler(BaseHTTPRequestHandler):
                 )
 
                 report = run_pipeline(dock_cfg, charmm_cfg, admet_cfg)
+                if auto_prep_summary is not None:
+                    report["auto_prep_summary"] = auto_prep_summary
                 self._send_json(report)
                 return
 
