@@ -22,8 +22,8 @@
     "temperature_k": 303.15,
     "equilibration_ensemble": "NVT -> NPT",
     "hmr_enabled": false,
-    "production_ns": 0.01,
+    "production_ns": 100.0,
     "generate_starter_mdp": true
   },
-  "generated_at": "2026-12-27T10:03:09.528316+00:00"
+  "generated_at": "2026-12-27T12:59:01.601763+00:00"
 }

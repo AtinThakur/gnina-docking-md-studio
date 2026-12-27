@@ -14,7 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 STATIC_DIR = ROOT / "static"
 PUBLIC_DIR = ROOT / "public"
-LATEST_RUN = ROOT / "outputs" / "dummy_test_latest"
+LATEST_RUN = ROOT / "outputs" / "benchmark_1stp_biotin"
+if not LATEST_RUN.exists():
+    LATEST_RUN = ROOT / "outputs" / "dummy_test_latest"
 
 
 def main() -> None:

@@ -6,10 +6,10 @@
 # =============================================================================
 set -euo pipefail
 
-RECEPTOR="dummy_pocket.pdb"
-EXHAUSTIVENESS=4
-NUM_MODES=5
-NUM_RUNS=2
+RECEPTOR="1STP_chainA_receptor.pdb"
+EXHAUSTIVENESS=8
+NUM_MODES=1
+NUM_RUNS=1
 CNN_SCORING="rescore"
 CNN_MODEL="crossdock_default2018"
 BASE_SEED=42
@@ -17,7 +17,7 @@ CPU=4
 OUT_DIR="gnina_runs"
 mkdir -p "${OUT_DIR}"
 
-LIGANDS=("aspirin.sdf" "ibuprofen.sdf" "caffeine.sdf")
+LIGANDS=("biotin.sdf")
 
 for LIG in "${LIGANDS[@]}"; do
   LIG_STEM="$(basename "${LIG}" .sdf)"
@@ -27,7 +27,7 @@ for LIG in "${LIGANDS[@]}"; do
     OUT_LOG="${OUT_DIR}/${LIG_STEM}_run${RUN}.log"
     echo "[GNINA] Docking ${LIG_STEM} (run ${RUN}/${NUM_RUNS}, seed=${SEED})..."
     gnina -r "${RECEPTOR}" -l "${LIG}" \
-      --center_x 0.476 --center_y 0.647 --center_z 0.240 --size_x 18.00 --size_y 18.00 --size_z 18.00 \
+      --center_x 11.118 --center_y 1.680 --center_z -10.755 --size_x 18.00 --size_y 18.00 --size_z 18.00 \
       --exhaustiveness "${EXHAUSTIVENESS}" \
       --num_modes "${NUM_MODES}" \
       --cnn_scoring "${CNN_SCORING}" \

@@ -28,8 +28,8 @@ from pymol import cmd  # type: ignore
 
 HERE = Path(__file__).resolve().parent
 PDB_PATH = HERE / "best_complex.pdb"
-OUT_PNG = HERE / "complex_ibuprofen_pymol.png"
-OUT_PSE = HERE / "complex_ibuprofen.pse"
+OUT_PNG = HERE / "complex_biotin_pymol.png"
+OUT_PSE = HERE / "complex_biotin.pse"
 
 if not PDB_PATH.exists():
     print(f"[ERROR] Structure file not found: {PDB_PATH}")

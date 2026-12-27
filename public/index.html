@@ -24,7 +24,7 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -75,7 +75,7 @@
         <p class="eyebrow">Accessible Open-Science Workflow · WCAG 2.1 AA</p>
         <h2 id="hero-heading">Dock once, rank cleanly, screen drug feasibility, and prepare CHARMM-GUI MD in one workspace.</h2>
         <p class="hero-copy">
-          Configure every GNINA docking and CHARMM-GUI Solution Builder option upfront — leave any field unchanged to apply the documented scientific default. Start instantly with the tiny built-in dummy system (12-residue cleft + Aspirin, Ibuprofen, Caffeine).
+          Configure every GNINA docking and CHARMM-GUI Solution Builder option upfront — leave any field unchanged to apply the documented scientific default. Currently showcasing the live benchmark: <strong>1STP Chain A (Streptavidin) + Biotin</strong> (<code>1 mode</code>, <code>1 run</code>, <code>exhaustiveness 8</code>, <strong>-6.34 kcal/mol</strong>, 0.36 Å centroid shift).
         </p>
         <div class="hero-actions">
           <button type="button" class="btn-primary btn-lg" id="btnRunDummy">
@@ -128,12 +128,12 @@
               <input id="exhaustiveness" type="number" min="1" max="64" value="8">
             </div>
             <div class="field">
-              <label for="numRuns">Number of Runs <span class="def">Default: 3</span></label>
-              <input id="numRuns" type="number" min="1" max="10" value="3">
+              <label for="numRuns">Number of Runs <span class="def">Default: 1 (fast)</span></label>
+              <input id="numRuns" type="number" min="1" max="10" value="1">
             </div>
             <div class="field">
-              <label for="numModes">Number of Modes <span class="def">Default: 9</span></label>
-              <input id="numModes" type="number" min="1" max="20" value="9">
+              <label for="numModes">Number of Modes <span class="def">Default: 1 (fast)</span></label>
+              <input id="numModes" type="number" min="1" max="20" value="1">
             </div>
           </div>
 
@@ -518,6 +518,6 @@
   </footer>
 
   <script src="https://3Dmol.org/build/3Dmol-min.js" defer></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

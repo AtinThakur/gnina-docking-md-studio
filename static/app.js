@@ -230,7 +230,7 @@ function renderReport(report) {
     state.viewer.zoom = 1.0;
   }
   const rid = encodeURIComponent(report.run_id);
-  const pdbUrl = state.staticMode ? "sample_dummy_run/best_complex.pdb" : `/api/artifact/${rid}/best_complex.pdb`;
+  const pdbUrl = state.staticMode ? "sample_dummy_run/best_complex.pdb?v=3" : `/api/artifact/${rid}/best_complex.pdb`;
   fetch(pdbUrl)
     .then((r) => (r.ok ? r.text() : ""))
     .then((pdbTxt) => {
@@ -679,12 +679,12 @@ async function runDummyModel() {
     }
 
     // Static hosting mode (Firebase Hosting / GitHub Pages): load real pre-computed dummy run
-    const sRes = await fetch("sample_dummy_run/pipeline_report.json");
+    const sRes = await fetch("sample_dummy_run/pipeline_report.json?v=3");
     if (!sRes.ok) throw new Error("Static dummy dataset could not be loaded.");
     const sData = await sRes.json();
     renderReport(sData);
     setStatus(
-      `Static Web Mode: Loaded the pre-computed dummy test (${sData.total_poses} real AutoDock Vina v1.2.7 poses; best complex: ${sData.best_pose?.ligand || "—"} at ${sData.best_pose?.affinity_kcal ?? "—"} kcal/mol). Run locally via the One-Link Linux Installer for live custom docking.`,
+      `Static Web Mode: Loaded real benchmark (${sData.run_id} — ${sData.total_poses} pose(s); best complex: ${sData.best_pose?.ligand || "—"} at ${sData.best_pose?.affinity_kcal ?? "—"} kcal/mol via ${sData.engine_used}). Run locally via the One-Link Linux Installer for custom docking.`,
       "success"
     );
     $("section-results").scrollIntoView({ behavior: "smooth" });
@@ -838,7 +838,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
   try {
-    const res = await fetch("sample_dummy_run/pipeline_report.json");
+    const res = await fetch("sample_dummy_run/pipeline_report.json?v=3");
     if (res.ok) {
       const data = await res.json();
       if (data && data.run_id) renderReport(data);

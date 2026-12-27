@@ -30,5 +30,5 @@
    - Temperature: **`303.15 K`**
    - Ensemble schedule: **`NVT -> NPT`**
    - Hydrogen Mass Repartitioning (HMR): **`Disabled (standard 2 fs timestep)`**
-   - Planned Production Length: **`0.01 ns`**
+   - Planned Production Length: **`100.0 ns`**
 8. **Download & Run MD:** Download the `.tgz` archive (`charmm-gui.tgz`), verify `step3_input.pdb`, topology/str files, and run `minimization -> equilibration -> production`.

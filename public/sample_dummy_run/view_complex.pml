@@ -1,4 +1,4 @@
-# PyMOL Interactive Complex Viewer — ibuprofen
+# PyMOL Interactive Complex Viewer — biotin
 # Usage: pymol view_complex.pml
 reinitialize
 load best_complex.pdb, complex
@@ -41,4 +41,4 @@ orient ligand
 zoom ligand, 8.0
 set antialias, 2
 set ray_opaque_background, 1
-save complex_ibuprofen.pse
+save complex_biotin.pse
