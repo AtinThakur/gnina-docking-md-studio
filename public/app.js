@@ -647,15 +647,33 @@ async function runDummyModel() {
   btn.disabled = true;
   setStatus("Running fast dummy model (12-residue pocket + Aspirin, Ibuprofen, Caffeine)…");
   try {
-    const res = await fetch("/api/run-dummy", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ exhaustiveness: 4, num_runs: 2, num_modes: 5, box_size: 18.0, production_ns: 0.01 }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Dummy run failed");
-    renderReport(data);
-    setStatus(`Dummy test completed (${data.total_poses} poses ranked via ${data.engine_used}). Best complex: ${data.best_pose?.ligand || "—"}.`, "success");
+    if (!state.staticMode) {
+      const res = await fetch("/api/run-dummy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ exhaustiveness: 4, num_runs: 2, num_modes: 5, box_size: 18.0, production_ns: 0.01 }),
+      });
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Dummy run failed");
+        renderReport(data);
+        setStatus(`Dummy test completed (${data.total_poses} poses ranked via ${data.engine_used}). Best complex: ${data.best_pose?.ligand || "—"}.`, "success");
+        $("section-results").scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      state.staticMode = true;
+    }
+
+    // Static hosting mode (Firebase Hosting / GitHub Pages): load real pre-computed dummy run
+    const sRes = await fetch("sample_dummy_run/pipeline_report.json");
+    if (!sRes.ok) throw new Error("Static dummy dataset could not be loaded.");
+    const sData = await sRes.json();
+    renderReport(sData);
+    setStatus(
+      `Static Web Mode: Loaded the pre-computed dummy test (${sData.total_poses} real AutoDock Vina v1.2.7 poses; best complex: ${sData.best_pose?.ligand || "—"} at ${sData.best_pose?.affinity_kcal ?? "—"} kcal/mol). Run locally via the One-Link Linux Installer for live custom docking.`,
+      "success"
+    );
     $("section-results").scrollIntoView({ behavior: "smooth" });
   } catch (err) {
     setStatus(`Error: ${err.message}`, "error");
@@ -670,6 +688,16 @@ async function runCustomPipeline(ev) {
   btn.disabled = true;
   setStatus("Executing docking, best-complex merge, local ADMET pre-screen, and CHARMM-GUI prep…");
   try {
+    if (state.staticMode) {
+      updateProtocolPreview();
+      setStatus(
+        "Static Web Mode: Updated your Standard GNINA Protocol script below. Live docking runs require the local Python backend — click 'One-Link Linux Installer' or run `python3 app.py` on your machine.",
+        "info"
+      );
+      $("section-protocol").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
     const recInput = $("receptorFile");
     const ligInput = $("ligandFiles");
     const recUpload = recInput.files[0] ? await readFileAsText(recInput.files[0]) : null;
@@ -725,6 +753,17 @@ async function runCustomPipeline(ev) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    const ct = res.headers.get("content-type") || "";
+    if (!ct.includes("application/json")) {
+      state.staticMode = true;
+      updateProtocolPreview();
+      setStatus(
+        "Static Web Mode: Updated your Standard GNINA Protocol script below. Live docking runs require the local Python backend (`python3 app.py`).",
+        "info"
+      );
+      $("section-protocol").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Pipeline failed");
     renderReport(data);

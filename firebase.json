@@ -22,13 +22,6 @@
           { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
         ]
       }
-    ],
-    "redirects": [
-      {
-        "source": "/install",
-        "destination": "/install.html",
-        "type": 302
-      }
     ]
   }
 }

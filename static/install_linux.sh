@@ -16,7 +16,7 @@
 #   bash install_linux.sh --dry-run
 #
 # One-line remote install (replace YOUR_DOMAIN with your published hosting URL):
-#   curl -fsSL https://gnina-docking-md-studio.web.app/install_linux.sh | bash
+#   curl -fsSL https://gnina-docking-md-studio-240c6.web.app/install_linux.sh | bash
 # =============================================================================
 set -euo pipefail
 
