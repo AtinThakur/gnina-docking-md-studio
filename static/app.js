@@ -6,9 +6,13 @@
  * - Offline 3D receptor-ligand complex preview (HTML5 Canvas)
  */
 
+const IS_STATIC_HOST =
+  typeof window !== "undefined" &&
+  (/\.(web\.app|firebaseapp\.com|github\.io|netlify\.app|pages\.dev)$/i.test(window.location.hostname));
+
 const state = {
   report: null,
-  staticMode: false,
+  staticMode: IS_STATIC_HOST,
   viewer: {
     rotX: 0.35,
     rotY: 0.65,
@@ -116,9 +120,18 @@ done`;
  * Metadata & References Loading
  * ---------------------------------------------------------------------- */
 async function loadMeta() {
+  if (state.staticMode) {
+    $("envList").innerHTML = `<li class="chip chip-ok">✓ Static Mode: Ready</li><li class="chip chip-neutral">Use One-Link Linux Installer for local docking</li>`;
+    try {
+      const r = await fetch("references.json");
+      if (r.ok) renderReferences(await r.json());
+    } catch (_) {}
+    return;
+  }
   try {
     const res = await fetch("/api/meta");
-    if (!res.ok) throw new Error("no backend");
+    const ct = res.headers.get("content-type") || "";
+    if (!res.ok || !ct.includes("application/json")) throw new Error("no backend");
     const data = await res.json();
     const tools = data.tools || {};
     const list = $("envList");
@@ -136,7 +149,7 @@ async function loadMeta() {
       .join("");
     renderReferences(data.references || []);
   } catch (err) {
-    // Static hosting fallback (GitHub Pages / Firebase Hosting)
+    state.staticMode = true;
     $("envList").innerHTML = `<li class="chip chip-ok">✓ Static Mode: Ready</li><li class="chip chip-neutral">Use One-Link Linux Installer for local docking</li>`;
     try {
       const r = await fetch("references.json");
@@ -807,22 +820,28 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   await loadMeta();
-  // Auto-load latest completed run (local backend first, then static sample_dummy_run fallback)
-  try {
-    const res = await fetch("/api/latest-report");
-    if (!res.ok) throw new Error("static");
-    const data = await res.json();
-    if (data && data.run_id) renderReport(data);
-  } catch (_) {
+  // Auto-load latest completed run (skip /api entirely on static hosts to avoid 404 noise)
+  if (!state.staticMode) {
     try {
-      const res = await fetch("sample_dummy_run/pipeline_report.json");
-      if (res.ok) {
+      const res = await fetch("/api/latest-report");
+      const ct = res.headers.get("content-type") || "";
+      if (res.ok && ct.includes("application/json")) {
         const data = await res.json();
         if (data && data.run_id) {
-          state.staticMode = true;
           renderReport(data);
+          return;
         }
       }
-    } catch (__) {}
+      state.staticMode = true;
+    } catch (_) {
+      state.staticMode = true;
+    }
   }
+  try {
+    const res = await fetch("sample_dummy_run/pipeline_report.json");
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.run_id) renderReport(data);
+    }
+  } catch (__) {}
 });

@@ -9,10 +9,16 @@
     "cleanUrls": true,
     "headers": [
       {
+        "source": "**/*.@(html|js|css)",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
+        ]
+      },
+      {
         "source": "**/*.sh",
         "headers": [
           { "key": "Content-Type", "value": "text/x-shellscript; charset=utf-8" },
-          { "key": "Cache-Control", "value": "no-cache" }
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
         ]
       },
       {
