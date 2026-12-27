@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-font="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GNINA Docking &amp; MD Studio — Deep-Learning Molecular Docking, ADMETlab 3.0, Deep-PK &amp; CHARMM-GUI</title>
+  <meta name="description" content="Free open-source platform for GNINA and AutoDock Vina molecular docking, best-complex selection, ADMETlab 3.0 and BioSig Deep-PK drug feasibility screening, 3Dmol.js/Mol* viewing, and CHARMM-GUI molecular dynamics preparation.">
+  <meta name="keywords" content="GNINA, molecular docking, AutoDock Vina, CHARMM-GUI, ADMETlab 3.0, BioSig Deep-PK, pkCSM, GROMACS, molecular dynamics, drug discovery, RDKit, Open-Source PyMOL, 3Dmol.js">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://gnina-docking-md-studio.web.app/">
+  <meta property="og:title" content="GNINA Docking &amp; MD Studio — Docking, ADMET &amp; CHARMM-GUI">
+  <meta property="og:description" content="Automated GNINA multi-run docking, drug feasibility screening (ADMETlab 3.0 / Deep-PK), open-source 3D viewing, and CHARMM-GUI MD preparation.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gnina-docking-md-studio.web.app/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "GNINA Docking & MD Studio",
+    "applicationCategory": "ScientificApplication",
+    "operatingSystem": "Linux, Windows WSL2, Docker",
+    "description": "Open-source molecular docking to molecular dynamics workflow combining GNINA, AutoDock Vina, RDKit, ADMETlab 3.0, BioSig Deep-PK, 3Dmol.js, and CHARMM-GUI.",
+    "url": "https://gnina-docking-md-studio.web.app/",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">G→M</div>
+        <div>
+          <h1 class="brand-title">GNINA-to-MD Scientific Studio</h1>
+          <p class="brand-sub">Deep-Learning Docking · ADMETlab 3.0 &amp; Deep-PK · CHARMM-GUI</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls" role="toolbar" aria-label="Accessibility and display controls">
+        <div class="font-controls" role="group" aria-label="Text size">
+          <button type="button" class="icon-btn" id="btnFontNormal" aria-pressed="true" title="Standard text size">A</button>
+          <button type="button" class="icon-btn" id="btnFontLarge" aria-pressed="false" title="Larger text size">A+</button>
+          <button type="button" class="icon-btn" id="btnFontXL" aria-pressed="false" title="Extra large text size">A++</button>
+        </div>
+        <button type="button" class="btn-outline btn-sm" id="btnThemeToggle" aria-pressed="false">
+          <span aria-hidden="true" id="themeIcon">◐</span>
+          <span id="themeLabel">Dark mode</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="subnav" aria-label="Workspace sections">
+      <div class="subnav-inner">
+        <a href="#section-setup">1. Configure All Parameters</a>
+        <a href="#section-protocol">2. GNINA Protocol</a>
+        <a href="#section-results">3. Best Complex &amp; 3D View</a>
+        <a href="#section-admet">4. ADMET &amp; Feasibility</a>
+        <a href="#section-charmm">5. CHARMM-GUI &amp; Exports</a>
+        <a href="#section-refs">6. References</a>
+        <a href="install.html" class="badge badge-success" style="text-decoration:none">⬇ Linux One-Link Installer</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content" class="container">
+    <!-- Status Live Region -->
+    <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- Hero / Quick-Start Section -->
+    <section class="hero card" aria-labelledby="hero-heading">
+      <div class="hero-content">
+        <p class="eyebrow">Accessible Open-Science Workflow · WCAG 2.1 AA</p>
+        <h2 id="hero-heading">Dock once, rank cleanly, screen drug feasibility, and prepare CHARMM-GUI MD in one workspace.</h2>
+        <p class="hero-copy">
+          Configure every GNINA docking and CHARMM-GUI Solution Builder option upfront — leave any field unchanged to apply the documented scientific default. Start instantly with the tiny built-in dummy system (12-residue cleft + Aspirin, Ibuprofen, Caffeine).
+        </p>
+        <div class="hero-actions">
+          <button type="button" class="btn-primary btn-lg" id="btnRunDummy">
+            <span aria-hidden="true">▶</span> Run Fast Dummy Model Test
+          </button>
+          <a href="install.html" class="btn-secondary btn-lg">
+            <span aria-hidden="true">⬇</span> One-Link Linux Installer
+          </a>
+          <a href="#section-setup" class="btn-outline btn-lg">Configure Custom Run</a>
+        </div>
+      </div>
+      <div class="env-panel" aria-label="Detected local tools">
+        <h3>Detected Environment</h3>
+        <ul id="envList" class="chip-list">
+          <li class="chip chip-neutral">Checking local binaries…</li>
+        </ul>
+        <p class="env-note" id="envNote">
+          If <code>gnina</code> is not installed on Windows, real 3D docking falls back transparently to AutoDock Vina v1.2.7 while generating a ready-to-run <code>gnina_protocol.sh</code> script for Linux/WSL/Docker.
+        </p>
+      </div>
+    </section>
+
+    <!-- STEP 1: ALL PARAMETERS AT ONCE -->
+    <section id="section-setup" class="section-block" aria-labelledby="setup-heading">
+      <div class="section-head">
+        <h2 id="setup-heading">1. All Parameters at Once <span class="badge badge-info">Defaults pre-filled</span></h2>
+        <p>Every parameter required for GNINA multi-run docking, ADMETlab 3.0 / BioSig Deep-PK screening, and CHARMM-GUI preparation is collected below. If you change nothing, standard defaults apply automatically.</p>
+      </div>
+
+      <form id="pipelineForm" class="form-grid" novalidate>
+        <!-- Docking Card -->
+        <fieldset class="card form-card">
+          <legend>GNINA Docking Parameters</legend>
+          <p class="card-help">Upload custom receptor/ligand files, or leave blank to use the tiny built-in dummy system.</p>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="receptorFile">Receptor PDB <span class="opt">(optional)</span></label>
+              <input id="receptorFile" type="file" accept=".pdb,.ent">
+            </div>
+            <div class="field">
+              <label for="ligandFiles">Ligand SDF(s) <span class="opt">(optional, multi)</span></label>
+              <input id="ligandFiles" type="file" accept=".sdf,.mol" multiple>
+            </div>
+          </div>
+
+          <div class="field-row three">
+            <div class="field">
+              <label for="exhaustiveness">Exhaustiveness <span class="def">Default: 8</span></label>
+              <input id="exhaustiveness" type="number" min="1" max="64" value="8">
+            </div>
+            <div class="field">
+              <label for="numRuns">Number of Runs <span class="def">Default: 3</span></label>
+              <input id="numRuns" type="number" min="1" max="10" value="3">
+            </div>
+            <div class="field">
+              <label for="numModes">Number of Modes <span class="def">Default: 9</span></label>
+              <input id="numModes" type="number" min="1" max="20" value="9">
+            </div>
+          </div>
+
+          <div class="field-row three">
+            <div class="field">
+              <label for="centerX">Grid Center X (Å) <span class="def">Default: 0.0</span></label>
+              <input id="centerX" type="number" step="0.1" value="0.0">
+            </div>
+            <div class="field">
+              <label for="centerY">Grid Center Y (Å) <span class="def">Default: 0.0</span></label>
+              <input id="centerY" type="number" step="0.1" value="0.0">
+            </div>
+            <div class="field">
+              <label for="centerZ">Grid Center Z (Å) <span class="def">Default: 0.0</span></label>
+              <input id="centerZ" type="number" step="0.1" value="0.0">
+            </div>
+          </div>
+
+          <div class="field-row three">
+            <div class="field">
+              <label for="sizeX">Box Size X (Å) <span class="def">Default: 20</span></label>
+              <input id="sizeX" type="number" min="8" max="60" step="0.5" value="20">
+            </div>
+            <div class="field">
+              <label for="sizeY">Box Size Y (Å) <span class="def">Default: 20</span></label>
+              <input id="sizeY" type="number" min="8" max="60" step="0.5" value="20">
+            </div>
+            <div class="field">
+              <label for="sizeZ">Box Size Z (Å) <span class="def">Default: 20</span></label>
+              <input id="sizeZ" type="number" min="8" max="60" step="0.5" value="20">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field checkbox-field">
+              <input id="useAutobox" type="checkbox">
+              <label for="useAutobox">Use <code>--autobox_ligand</code> instead of manual center/size</label>
+            </div>
+            <div class="field">
+              <label for="autoboxAdd">Autobox Padding (Å) <span class="def">Default: 4.0</span></label>
+              <input id="autoboxAdd" type="number" min="0" max="12" step="0.5" value="4.0">
+            </div>
+          </div>
+
+          <div class="field-row three">
+            <div class="field">
+              <label for="cnnScoring">CNN Scoring <span class="def">Default: rescore</span></label>
+              <select id="cnnScoring">
+                <option value="rescore" selected>rescore (standard)</option>
+                <option value="refinement">refinement</option>
+                <option value="all">all</option>
+                <option value="none">none (Vina only)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cnnModel">CNN Model <span class="def">Default: crossdock_default2018</span></label>
+              <select id="cnnModel">
+                <option value="crossdock_default2018" selected>crossdock_default2018</option>
+                <option value="dense">dense</option>
+                <option value="default2017">default2017</option>
+                <option value="redock_default2018">redock_default2018</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="baseSeed">Base Seed <span class="def">Default: 42</span></label>
+              <input id="baseSeed" type="number" value="42">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="engineSelect">Execution Engine <span class="def">Default: auto</span></label>
+              <select id="engineSelect">
+                <option value="auto" selected>auto (GNINA → WSL GNINA → Vina)</option>
+                <option value="gnina">gnina (native)</option>
+                <option value="wsl_gnina">wsl gnina</option>
+                <option value="vina">AutoDock Vina (local)</option>
+                <option value="script_only">Generate protocol &amp; prep files only</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cpuCount">CPU Threads <span class="def">Default: 4</span></label>
+              <input id="cpuCount" type="number" min="1" max="64" value="4">
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- CHARMM-GUI Card -->
+        <fieldset class="card form-card">
+          <legend>CHARMM-GUI Preparation Options</legend>
+          <p class="card-help">All CHARMM-GUI Solution Builder choices collected at once. Leaving anything unchanged uses the recommended default.</p>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="cgModule">Module <span class="def">Default: Solution Builder</span></label>
+              <select id="cgModule">
+                <option value="Solution Builder" selected>Solution Builder</option>
+                <option value="Membrane Builder">Membrane Builder</option>
+                <option value="Multicomponent Assembler">Multicomponent Assembler</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cgProteinFF">Protein Force Field <span class="def">Default: CHARMM36m</span></label>
+              <select id="cgProteinFF">
+                <option value="CHARMM36m" selected>CHARMM36m</option>
+                <option value="CHARMM36">CHARMM36</option>
+                <option value="AMBER ff19SB">AMBER ff19SB</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="cgLigandFF">Ligand Force Field <span class="def">Default: CGenFF</span></label>
+              <select id="cgLigandFF">
+                <option value="CGenFF" selected>CGenFF (Ligand Reader &amp; Modeler)</option>
+                <option value="GAFF2">GAFF2</option>
+                <option value="OpenFF 2.1.0">OpenFF 2.1.0</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cgWater">Water Model <span class="def">Default: TIP3P</span></label>
+              <select id="cgWater">
+                <option value="TIP3P" selected>TIP3P</option>
+                <option value="OPC">OPC</option>
+                <option value="SPC/E">SPC/E</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row three">
+            <div class="field">
+              <label for="cgBoxShape">Box Shape <span class="def">Default: Rectangular</span></label>
+              <select id="cgBoxShape">
+                <option value="Rectangular" selected>Rectangular</option>
+                <option value="Octahedral">Octahedral</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cgPadding">Edge Padding (Å) <span class="def">Default: 10.0</span></label>
+              <input id="cgPadding" type="number" min="6" max="20" step="0.5" value="10.0">
+            </div>
+            <div class="field">
+              <label for="cgPH">System pH <span class="def">Default: 7.4</span></label>
+              <input id="cgPH" type="number" min="2" max="12" step="0.1" value="7.4">
+            </div>
+          </div>
+
+          <div class="field-row three">
+            <div class="field">
+              <label for="cgIonType">Ion Type <span class="def">Default: KCl</span></label>
+              <select id="cgIonType">
+                <option value="KCl" selected>KCl</option>
+                <option value="NaCl">NaCl</option>
+                <option value="CaCl2">CaCl2</option>
+                <option value="MgCl2">MgCl2</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cgIonConc">Ion Conc. (M) <span class="def">Default: 0.15</span></label>
+              <input id="cgIonConc" type="number" min="0" max="1.0" step="0.01" value="0.15">
+            </div>
+            <div class="field">
+              <label for="cgIonMethod">Ion Placement <span class="def">Default: Monte-Carlo</span></label>
+              <select id="cgIonMethod">
+                <option value="Monte-Carlo" selected>Monte-Carlo</option>
+                <option value="Distance">Distance</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row three">
+            <div class="field">
+              <label for="cgTemp">Temperature (K) <span class="def">Default: 303.15</span></label>
+              <input id="cgTemp" type="number" min="250" max="400" step="0.05" value="303.15">
+            </div>
+            <div class="field">
+              <label for="cgEnsemble">Ensemble <span class="def">Default: NVT → NPT</span></label>
+              <select id="cgEnsemble">
+                <option value="NVT -> NPT" selected>NVT → NPT</option>
+                <option value="NPT only">NPT only</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cgProdNs">Production (ns) <span class="def">Default: 100</span></label>
+              <input id="cgProdNs" type="number" min="0.01" max="5000" step="0.01" value="100">
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-group-label">MD Engine Outputs <span class="def">Default: GROMACS</span></span>
+            <div class="checkbox-row">
+              <label><input type="checkbox" name="mdEngine" value="GROMACS" checked> GROMACS</label>
+              <label><input type="checkbox" name="mdEngine" value="AMBER"> AMBER</label>
+              <label><input type="checkbox" name="mdEngine" value="NAMD"> NAMD</label>
+              <label><input type="checkbox" name="mdEngine" value="OpenMM"> OpenMM</label>
+              <label><input type="checkbox" name="mdEngine" value="CHARMM"> CHARMM</label>
+            </div>
+          </div>
+
+          <div class="field checkbox-field">
+            <input id="cgHmr" type="checkbox">
+            <label for="cgHmr">Enable Hydrogen Mass Repartitioning (HMR, enables 4 fs timestep; Default: Off)</label>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary btn-lg" id="btnRunCustom">
+            <span aria-hidden="true">⚙</span> Run Full Pipeline With These Settings
+          </button>
+          <button type="button" class="btn-outline" id="btnResetDefaults">Reset All to Defaults</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- STEP 2: STANDARD GNINA PROTOCOL -->
+    <section id="section-protocol" class="section-block" aria-labelledby="protocol-heading">
+      <div class="section-head">
+        <h2 id="protocol-heading">2. Standard GNINA Protocol <span class="badge badge-neutral">Live command preview</span></h2>
+        <p>Updates automatically as you adjust docking parameters. Standard ranking uses <code>CNN_VS = CNNscore × CNNaffinity</code> (fallback: <code>minimizedAffinity</code> in kcal/mol).</p>
+      </div>
+      <div class="card">
+        <div class="code-toolbar">
+          <span class="code-label">gnina_protocol.sh (Bash · multi-run independent seeds)</span>
+          <div>
+            <button type="button" class="btn-outline btn-sm" id="btnCopyProtocol">Copy script</button>
+          </div>
+        </div>
+        <pre id="protocolPreview" class="code-block" tabindex="0" aria-label="Generated GNINA bash protocol"></pre>
+      </div>
+    </section>
+
+    <!-- STEP 3: BEST COMPLEX & 3D VIEWER -->
+    <section id="section-results" class="section-block" aria-labelledby="results-heading">
+      <div class="section-head">
+        <h2 id="results-heading">3. Best Complex Selection &amp; 3D Preview</h2>
+        <p id="resultsSubtitle">Run the dummy model or a custom job to inspect ranked poses and the merged receptor–ligand complex.</p>
+      </div>
+
+      <div id="engineCallout" class="callout" hidden></div>
+
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="card kpi-card"><span class="kpi-label">Best Ligand</span><strong class="kpi-value" id="kpiLigand">—</strong><span class="kpi-meta" id="kpiRunMode">No run loaded</span></div>
+        <div class="card kpi-card"><span class="kpi-label">Binding Affinity</span><strong class="kpi-value" id="kpiAffinity">—</strong><span class="kpi-meta">kcal/mol (lower is better)</span></div>
+        <div class="card kpi-card"><span class="kpi-label">CNN_VS / Score</span><strong class="kpi-value" id="kpiCnn">—</strong><span class="kpi-meta" id="kpiCnnMeta">Requires GNINA binary</span></div>
+        <div class="card kpi-card"><span class="kpi-label">Total Poses Ranked</span><strong class="kpi-value" id="kpiPoses">—</strong><span class="kpi-meta" id="kpiEngine">—</span></div>
+      </div>
+
+      <div class="results-split">
+        <div class="card viewer-card">
+          <div class="viewer-header">
+            <h3>Interactive 3D Complex Preview <span class="badge badge-success">Open-Source · MIT / BSD</span></h3>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+              <button type="button" class="btn-outline btn-sm" id="btnStyleCartoon" aria-pressed="true">Cartoon</button>
+              <button type="button" class="btn-outline btn-sm" id="btnStyleSurface" aria-pressed="false">Surface</button>
+              <button type="button" class="btn-outline btn-sm" id="btnToggleHbonds" aria-pressed="true" title="Toggle polar contacts <= 3.5 A">Contacts</button>
+              <button type="button" class="btn-outline btn-sm" id="btnResetView">Reset view</button>
+            </div>
+          </div>
+          <div id="viewer3dmol" style="position:relative;width:100%;height:360px;border-radius:10px;border:1px solid var(--border);background:#0f172a;overflow:hidden" role="img" aria-label="Interactive 3D molecular viewer of the best receptor-ligand complex powered by open-source 3Dmol.js (BSD-3-Clause)"></div>
+          <canvas id="complexCanvas" width="600" height="360" role="img" aria-label="Offline fallback 3D preview of best receptor-ligand complex" hidden></canvas>
+          <p class="viewer-legend">
+            <span id="viewerEngineLabel" class="badge badge-info">3Dmol.js (BSD-3-Clause)</span> &nbsp;
+            <span class="dot dot-rec"></span> Receptor &nbsp;
+            <span class="dot dot-c"></span> Ligand C &nbsp;
+            <span class="dot dot-n"></span> N &nbsp;
+            <span class="dot dot-o"></span> O &nbsp;
+            <span class="muted">(Drag to rotate · scroll to zoom · dashed = contacts ≤ 3.5 Å)</span>
+          </p>
+          <div class="tile-actions" style="margin-top:0.75rem">
+            <a class="btn-secondary btn-sm" id="dlPymolPml" href="#" hidden>Open-Source PyMOL <code>.pml</code></a>
+            <a class="btn-outline btn-sm" id="dlPymolPy" href="#" hidden>Open-Source PyMOL <code>.py</code></a>
+            <button type="button" class="btn-outline btn-sm" id="btnCopyPymol">Copy script</button>
+          </div>
+          <pre id="pymolPreview" class="code-block" style="margin-top:0.75rem;max-height:160px;overflow:auto" tabindex="0" hidden></pre>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-header">
+            <h3>Ranked Docking Poses</h3>
+            <label class="sr-only" for="poseFilter">Filter poses by ligand name</label>
+            <input id="poseFilter" type="search" placeholder="Filter ligand…">
+          </div>
+          <div class="table-scroll" tabindex="0">
+            <table id="posesTable">
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Ligand</th>
+                  <th scope="col">Run</th>
+                  <th scope="col">Mode</th>
+                  <th scope="col">Affinity (kcal/mol)</th>
+                  <th scope="col">CNNscore</th>
+                  <th scope="col">CNN_VS</th>
+                </tr>
+              </thead>
+              <tbody id="posesTbody">
+                <tr><td colspan="7" class="empty-cell">No docking poses yet. Click “Run Fast Dummy Model Test”.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: ADMET & DRUG FEASIBILITY -->
+    <section id="section-admet" class="section-block" aria-labelledby="admet-heading">
+      <div class="section-head">
+        <h2 id="admet-heading">4. Drug Feasibility &amp; ADMET Screening</h2>
+        <p>Instant local RDKit pre-screen (Lipinski Ro5, Veber, Egan, QED, PAINS/Brenk alerts) paired with ready-to-upload batch SMILES files for <strong>ADMETlab 3.0</strong>, <strong>BioSig Deep-PK</strong>, and <strong>pkCSM</strong>.</p>
+      </div>
+
+      <div id="admetCards" class="admet-grid">
+        <div class="card empty-cell">ADMET &amp; drug-feasibility scorecards appear here after running the pipeline.</div>
+      </div>
+
+      <div class="card server-handoff">
+        <h3>External ADMET Web-Server Handoff</h3>
+        <div class="server-grid">
+          <div class="server-tile">
+            <h4>ADMETlab 3.0</h4>
+            <p>Full ADMET, CYP, hERG, DILI, Ames, and medicinal chemistry decision support.</p>
+            <div class="tile-actions">
+              <a class="btn-outline btn-sm" href="https://admetlab3.scbdd.com/server/screening" target="_blank" rel="noopener">Open ADMETlab 3.0 ↗</a>
+              <a class="btn-secondary btn-sm" id="dlAdmetlab" href="#" hidden>Download <code>.smi</code></a>
+            </div>
+          </div>
+          <div class="server-tile">
+            <h4>BioSig Deep-PK</h4>
+            <p>Deep-learning pharmacokinetic &amp; toxicity prediction (ADMET endpoints).</p>
+            <div class="tile-actions">
+              <a class="btn-outline btn-sm" href="https://biosig.lab.uq.edu.au/deeppk/" target="_blank" rel="noopener">Open Deep-PK ↗</a>
+              <a class="btn-secondary btn-sm" id="dlDeeppk" href="#" hidden>Download <code>.smi</code></a>
+            </div>
+          </div>
+          <div class="server-tile">
+            <h4>BioSig pkCSM</h4>
+            <p>Graph-based signature PK/toxicity benchmark complementary to Deep-PK.</p>
+            <div class="tile-actions">
+              <a class="btn-outline btn-sm" href="https://biosig.lab.uq.edu.au/pkcsm/prediction" target="_blank" rel="noopener">Open pkCSM ↗</a>
+              <a class="btn-secondary btn-sm" id="dlPkcsm" href="#" hidden>Download <code>.smi</code></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 5: CHARMM-GUI & EXPORTS -->
+    <section id="section-charmm" class="section-block" aria-labelledby="charmm-heading">
+      <div class="section-head">
+        <h2 id="charmm-heading">5. CHARMM-GUI Preparation &amp; Artifacts</h2>
+        <p>Download the merged best complex, standalone ligand SDF, pre-filled CHARMM-GUI checklist, and starter GROMACS MDP templates, then open CHARMM-GUI Solution Builder directly.</p>
+      </div>
+
+      <div class="card">
+        <div class="export-bar" id="exportBar">
+          <a class="btn-primary" href="https://www.charmm-gui.org/?doc=input/solution" target="_blank" rel="noopener">Open CHARMM-GUI Solution Builder ↗</a>
+          <a class="btn-outline" href="https://www.charmm-gui.org/?doc=input/ligandrm" target="_blank" rel="noopener">Ligand Reader &amp; Modeler ↗</a>
+        </div>
+        <div id="downloadGrid" class="download-grid">
+          <p class="empty-cell">Artifacts will appear here once a pipeline run completes.</p>
+        </div>
+        <div id="checklistBox" class="checklist-box" hidden>
+          <h3>CHARMM-GUI Option Summary</h3>
+          <pre id="checklistPreview" class="code-block" tabindex="0"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 6: VERIFIED REFERENCES -->
+    <section id="section-refs" class="section-block" aria-labelledby="refs-heading">
+      <div class="section-head">
+        <h2 id="refs-heading">6. Scientific References</h2>
+        <p>All citations verified against primary publications and DOIs.</p>
+      </div>
+      <div id="refsGrid" class="refs-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <p>GNINA-to-MD Scientific Studio · Accessible local web interface (WCAG 2.1 AA). Ready to host statically via Firebase Hosting, Google Cloud Run, or GitHub Pages.</p>
+  </footer>
+
+  <script src="https://3Dmol.org/build/3Dmol-min.js" defer></script>
+  <script src="app.js"></script>
+</body>
+</html>

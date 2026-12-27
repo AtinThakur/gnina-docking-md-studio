@@ -1,0 +1,19 @@
+; Starter template — prefer CHARMM-GUI generated step5_production.mdp for exact atom groups
+integrator              = md
+dt                      = 0.002
+nsteps                  = 5000
+tcoupl                  = V-rescale
+tc-grps                 = SOLU SOLV
+tau_t                   = 1.0 1.0
+ref_t                   = 303.15 303.15
+pcoupl                  = C-rescale
+pcoupltype              = isotropic
+tau_p                   = 5.0
+ref_p                   = 1.0
+compressibility         = 4.5e-5
+coulombtype             = PME
+rcoulomb                = 1.2
+rvdw                    = 1.2
+vdw-modifier            = Force-switch
+rvdw-switch             = 1.0
+constraints             = h-bonds

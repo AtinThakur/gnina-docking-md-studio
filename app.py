@@ -1,0 +1,303 @@
+"""
+Accessible Scientific Web GUI Server for GNINA-to-MD Pipeline
+-------------------------------------------------------------
+Zero external web-framework dependencies (uses Python stdlib http.server).
+Serves a WCAG 2.1 AA scientific interface inspired by Google AI Studio /
+AlphaFold Server / ADMETlab 3.0.
+
+Usage:
+    python app.py
+    python app.py --port 8765
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import mimetypes
+import re
+import traceback
+import urllib.parse
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict
+
+from pipeline import (
+    BASE_DIR,
+    DEFAULT_CHARMM_OPTIONS,
+    DEFAULT_DOCKING_INFO,
+    OUTPUTS_DIR,
+    AdmetConfig,
+    CharmmGuiConfig,
+    DockingConfig,
+    build_dummy_model,
+    detect_tools,
+    load_references,
+    run_dummy_test,
+    run_pipeline,
+)
+
+STATIC_DIR = BASE_DIR / "static"
+UPLOADS_DIR = BASE_DIR / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _safe_filename(name: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9._-]", "_", Path(name).name)
+    return clean or "upload.dat"
+
+
+def _save_uploaded_file(entry: Dict[str, Any]) -> str:
+    fname = _safe_filename(str(entry.get("name", "file.dat")))
+    raw_content = entry.get("content", "")
+    is_b64 = bool(entry.get("is_base64", False))
+    dest = UPLOADS_DIR / fname
+    if is_b64:
+        dest.write_bytes(base64.b64decode(raw_content))
+    else:
+        dest.write_text(str(raw_content), encoding="utf-8")
+    return str(dest)
+
+
+class PipelineHTTPHandler(BaseHTTPRequestHandler):
+    server_version = "GNINAToMDServer/1.0"
+
+    def log_message(self, format: str, *args: Any) -> None:
+        # Concise request logging
+        print(f"[HTTP] {self.address_string()} - {format % args}")
+
+    def _send_json(self, payload: Any, status: int = 200) -> None:
+        data = json.dumps(payload, indent=2).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _send_file(self, path: Path, as_download: bool = False) -> None:
+        if not path.exists() or not path.is_file():
+            self._send_json({"error": "File not found"}, status=404)
+            return
+        mime, _ = mimetypes.guess_type(str(path))
+        if not mime:
+            mime = "text/plain; charset=utf-8" if path.suffix in (".pdb", ".sdf", ".smi", ".sh", ".mdp", ".md") else "application/octet-stream"
+        data = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        if as_download:
+            self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _read_json_body(self) -> Dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length == 0:
+            return {}
+        raw = self.rfile.read(length)
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path == "/api/meta":
+            self._send_json({
+                "tools": detect_tools(),
+                "default_docking": DEFAULT_DOCKING_INFO,
+                "default_charmm": DEFAULT_CHARMM_OPTIONS,
+                "references": load_references(),
+            })
+            return
+
+        if path == "/api/latest-report":
+            latest = OUTPUTS_DIR / "dummy_test_latest" / "pipeline_report.json"
+            if not latest.exists():
+                # Look for newest run directory
+                candidates = sorted(
+                    OUTPUTS_DIR.glob("*/pipeline_report.json"),
+                    key=lambda p: p.stat().st_mtime,
+                    reverse=True,
+                )
+                latest = candidates[0] if candidates else latest
+            if latest.exists():
+                self._send_json(json.loads(latest.read_text(encoding="utf-8")))
+            else:
+                self._send_json({"report": None})
+            return
+
+        if path == "/api/runs":
+            runs = []
+            for rep in sorted(OUTPUTS_DIR.glob("*/pipeline_report.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+                try:
+                    data = json.loads(rep.read_text(encoding="utf-8"))
+                    runs.append({
+                        "run_id": data.get("run_id"),
+                        "generated_at": data.get("generated_at"),
+                        "engine_used": data.get("engine_used"),
+                        "total_poses": data.get("total_poses"),
+                        "best_ligand": (data.get("best_pose") or {}).get("ligand"),
+                    })
+                except Exception:
+                    continue
+            self._send_json({"runs": runs})
+            return
+
+        if path.startswith("/api/artifact/"):
+            # /api/artifact/<run_id>/<filename>
+            parts = path[len("/api/artifact/"):].split("/", 1)
+            if len(parts) != 2:
+                self._send_json({"error": "Invalid artifact path"}, status=400)
+                return
+            run_id, fname = parts
+            # Prevent directory traversal
+            safe_run = _safe_filename(run_id)
+            safe_rel = Path(fname)
+            if safe_rel.is_absolute() or ".." in safe_rel.parts:
+                self._send_json({"error": "Forbidden path"}, status=403)
+                return
+            target = (OUTPUTS_DIR / safe_run / safe_rel).resolve()
+            if OUTPUTS_DIR.resolve() not in target.parents:
+                self._send_json({"error": "Forbidden path"}, status=403)
+                return
+            self._send_file(target, as_download=("download=1" in parsed.query))
+            return
+
+        # Serve static UI files
+        if path == "/" or path == "/index.html":
+            self._send_file(STATIC_DIR / "index.html")
+            return
+        rel = path.lstrip("/")
+        static_target = (STATIC_DIR / rel).resolve()
+        if STATIC_DIR.resolve() in static_target.parents and static_target.is_file():
+            self._send_file(static_target)
+            return
+
+        self._send_json({"error": f"Not found: {path}"}, status=404)
+
+    def do_POST(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        try:
+            if parsed.path == "/api/run-dummy":
+                body = self._read_json_body()
+                report = run_dummy_test(
+                    exhaustiveness=int(body.get("exhaustiveness", 4)),
+                    num_runs=int(body.get("num_runs", 2)),
+                    num_modes=int(body.get("num_modes", 5)),
+                    box_size=float(body.get("box_size", 18.0)),
+                    production_ns=float(body.get("production_ns", 0.01)),
+                )
+                self._send_json(report)
+                return
+
+            if parsed.path == "/api/run":
+                body = self._read_json_body()
+                d_in = body.get("docking", {})
+                c_in = body.get("charmm", {})
+                a_in = body.get("admet", {})
+
+                # Handle uploaded receptor/ligands or fallback to dummy files if requested
+                rec_path = d_in.get("receptor_path", "")
+                if d_in.get("receptor_upload"):
+                    rec_path = _save_uploaded_file(d_in["receptor_upload"])
+
+                lig_paths = list(d_in.get("ligand_paths") or [])
+                for lu in d_in.get("ligand_uploads") or []:
+                    lig_paths.append(_save_uploaded_file(lu))
+
+                if not rec_path or not lig_paths:
+                    dummy = build_dummy_model()
+                    rec_path = rec_path or dummy["receptor_path"]
+                    lig_paths = lig_paths or dummy["ligand_paths"]
+                    cx, cy, cz = dummy["recommended_center"]
+                    d_in.setdefault("center_x", cx)
+                    d_in.setdefault("center_y", cy)
+                    d_in.setdefault("center_z", cz)
+
+                dock_cfg = DockingConfig(
+                    receptor_path=rec_path,
+                    ligand_paths=lig_paths,
+                    exhaustiveness=int(d_in.get("exhaustiveness", 8) or 8),
+                    num_runs=int(d_in.get("num_runs", 3) or 3),
+                    num_modes=int(d_in.get("num_modes", 9) or 9),
+                    center_x=float(d_in.get("center_x", 0.0) or 0.0),
+                    center_y=float(d_in.get("center_y", 0.0) or 0.0),
+                    center_z=float(d_in.get("center_z", 0.0) or 0.0),
+                    size_x=float(d_in.get("size_x", 20.0) or 20.0),
+                    size_y=float(d_in.get("size_y", 20.0) or 20.0),
+                    size_z=float(d_in.get("size_z", 20.0) or 20.0),
+                    use_autobox=bool(d_in.get("use_autobox", False)),
+                    autobox_ligand=str(d_in.get("autobox_ligand", "")),
+                    autobox_add=float(d_in.get("autobox_add", 4.0) or 4.0),
+                    cnn_scoring=str(d_in.get("cnn_scoring", "rescore") or "rescore"),
+                    cnn_model=str(d_in.get("cnn_model", "crossdock_default2018") or "crossdock_default2018"),
+                    base_seed=int(d_in.get("base_seed", 42) or 42),
+                    engine=str(d_in.get("engine", "auto") or "auto"),
+                    cpu=int(d_in.get("cpu", 4) or 4),
+                )
+
+                engines = c_in.get("md_engines")
+                if isinstance(engines, str):
+                    engines = [e.strip() for e in engines.split(",") if e.strip()]
+                if not engines:
+                    engines = ["GROMACS"]
+
+                charmm_cfg = CharmmGuiConfig(
+                    module=str(c_in.get("module", "Solution Builder") or "Solution Builder"),
+                    protein_force_field=str(c_in.get("protein_force_field", "CHARMM36m") or "CHARMM36m"),
+                    ligand_force_field=str(c_in.get("ligand_force_field", "CGenFF") or "CGenFF"),
+                    water_model=str(c_in.get("water_model", "TIP3P") or "TIP3P"),
+                    box_shape=str(c_in.get("box_shape", "Rectangular") or "Rectangular"),
+                    edge_distance_angstrom=float(c_in.get("edge_distance_angstrom", 10.0) or 10.0),
+                    ion_type=str(c_in.get("ion_type", "KCl") or "KCl"),
+                    ion_concentration_m=float(c_in.get("ion_concentration_m", 0.15) or 0.15),
+                    ion_placement=str(c_in.get("ion_placement", "Monte-Carlo") or "Monte-Carlo"),
+                    system_ph=float(c_in.get("system_ph", 7.4) or 7.4),
+                    md_engines=engines,
+                    temperature_k=float(c_in.get("temperature_k", 303.15) or 303.15),
+                    equilibration_ensemble=str(c_in.get("equilibration_ensemble", "NVT -> NPT") or "NVT -> NPT"),
+                    hmr_enabled=bool(c_in.get("hmr_enabled", False)),
+                    production_ns=float(c_in.get("production_ns", 100.0) or 100.0),
+                    generate_starter_mdp=bool(c_in.get("generate_starter_mdp", True)),
+                )
+
+                admet_cfg = AdmetConfig(
+                    include_admetlab3=bool(a_in.get("include_admetlab3", True)),
+                    include_deeppk=bool(a_in.get("include_deeppk", True)),
+                    include_pkcsm=bool(a_in.get("include_pkcsm", True)),
+                    run_local_rdkit=bool(a_in.get("run_local_rdkit", True)),
+                    external_csv_path=str(a_in.get("external_csv_path", "")),
+                )
+
+                report = run_pipeline(dock_cfg, charmm_cfg, admet_cfg)
+                self._send_json(report)
+                return
+
+            self._send_json({"error": f"Unknown endpoint: {parsed.path}"}, status=HTTPStatus.NOT_FOUND)
+        except Exception as exc:
+            traceback.print_exc()
+            self._send_json({"error": str(exc)}, status=500)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Start the GNINA-to-MD accessible web GUI")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+
+    httpd = ThreadingHTTPServer((args.host, args.port), PipelineHTTPHandler)
+    print(f"[SERVER] GNINA-to-MD Scientific Studio running at http://{args.host}:{args.port}/")
+    print("[SERVER] Press Ctrl+C to stop.")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[SERVER] Shutting down.")
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()

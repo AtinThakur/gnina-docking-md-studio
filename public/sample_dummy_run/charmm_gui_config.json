@@ -1,0 +1,29 @@
+{
+  "charmm_gui_url": "https://www.charmm-gui.org/?doc=input/solution",
+  "ligand_reader_url": "https://www.charmm-gui.org/?doc=input/ligandrm",
+  "input_files": {
+    "complex_pdb": "best_complex.pdb",
+    "ligand_sdf": "best_ligand.sdf"
+  },
+  "options": {
+    "module": "Solution Builder",
+    "protein_force_field": "CHARMM36m",
+    "ligand_force_field": "CGenFF",
+    "water_model": "TIP3P",
+    "box_shape": "Rectangular",
+    "edge_distance_angstrom": 10.0,
+    "ion_type": "KCl",
+    "ion_concentration_m": 0.15,
+    "ion_placement": "Monte-Carlo",
+    "system_ph": 7.4,
+    "md_engines": [
+      "GROMACS"
+    ],
+    "temperature_k": 303.15,
+    "equilibration_ensemble": "NVT -> NPT",
+    "hmr_enabled": false,
+    "production_ns": 0.01,
+    "generate_starter_mdp": true
+  },
+  "generated_at": "2026-12-27T10:03:09.528316+00:00"
+}

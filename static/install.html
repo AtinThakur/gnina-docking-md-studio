@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-font="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Single-Go Linux Installer — GNINA, AutoDock Vina, OpenBabel, RDKit, PyMOL &amp; GROMACS</title>
+  <meta name="description" content="One-command Linux installer for GNINA v1.3, AutoDock Vina v1.2.7, OpenBabel, RDKit, Biopython, Open-Source PyMOL, and GROMACS on Ubuntu, Debian, and WSL2.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://gnina-docking-md-studio.web.app/install.html">
+  <meta property="og:title" content="Single-Go Linux Installer — GNINA Docking &amp; MD Studio">
+  <meta property="og:description" content="Install GNINA, AutoDock Vina, OpenBabel, RDKit, Open-Source PyMOL, and GROMACS in one single Linux command.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gnina-docking-md-studio.web.app/install.html">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">G→M</div>
+        <div>
+          <h1 class="brand-title">GNINA-to-MD Scientific Studio</h1>
+          <p class="brand-sub">Single-Go Open-Source Linux Installer &amp; Publishing Guide</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <a class="btn-outline btn-sm" href="./">← Back to Studio</a>
+        <button type="button" class="btn-outline btn-sm" id="btnThemeToggle" aria-pressed="false">
+          <span aria-hidden="true">◐</span> <span id="themeLabel">Dark mode</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="subnav" aria-label="Installer page sections">
+      <div class="subnav-inner">
+        <a href="#one-link">1. One-Command Install</a>
+        <a href="#included">2. Included Open-Source Software</a>
+        <a href="#windows-wsl">3. Windows (WSL2)</a>
+        <a href="#docker">4. Docker / Cloud Run</a>
+        <a href="#publish">5. Publish Bundle</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content" class="container">
+    <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- ONE-LINK HERO -->
+    <section id="one-link" class="hero card" aria-labelledby="install-heading">
+      <div class="hero-content">
+        <p class="eyebrow">Ubuntu · Debian · WSL2 · HPC Login Node</p>
+        <h2 id="install-heading">Install every required docking, chemistry, and visualization tool in one single go.</h2>
+        <p class="hero-copy">
+          Run the single command below before launching GNINA-to-MD Scientific Studio on Linux. The script is <strong>idempotent</strong> (safe to re-run), supports <code>--dry-run</code>, and uses <strong>100% open-access / free licenses</strong>.
+        </p>
+
+        <div class="code-toolbar">
+          <span class="code-label">One-line Linux installer</span>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            <button type="button" class="btn-primary btn-sm" id="btnCopyOneLiner">Copy command</button>
+            <a class="btn-secondary btn-sm" href="install_linux.sh" download="install_linux.sh">Download <code>install_linux.sh</code> ↓</a>
+          </div>
+        </div>
+        <pre id="oneLiner" class="code-block" tabindex="0">curl -fsSL https://gnina-docking-md-studio.web.app/install_linux.sh | bash</pre>
+        <p class="env-note" style="margin-top:0.55rem">
+          Local / offline option: download <code>install_linux.sh</code> above and run <code>bash install_linux.sh</code> (or <code>bash install_linux.sh --dry-run</code> first to preview every step).
+        </p>
+      </div>
+
+      <div class="env-panel">
+        <h3>Quick Flags</h3>
+        <ul class="pill-list" style="font-size:0.84rem">
+          <li><code>--dry-run</code> — Print commands without installing</li>
+          <li><code>--skip-gromacs</code> — Skip local GROMACS MD install</li>
+          <li><code>--skip-pymol</code> — Skip desktop Open-Source PyMOL</li>
+          <li><code>--prefix DIR</code> — Binary dir (default: <code>~/.local</code>)</li>
+          <li><code>--venv DIR</code> — Python venv (default: <code>~/gnina-md-env</code>)</li>
+        </ul>
+        <div class="tile-actions" style="margin-top:1rem">
+          <a class="btn-primary btn-sm" href="./">Open Studio UI</a>
+          <a class="btn-outline btn-sm" href="https://github.com/gnina/gnina/releases" target="_blank" rel="noopener">GNINA Releases ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- INCLUDED SOFTWARE TABLE -->
+    <section id="included" class="section-block" aria-labelledby="included-heading">
+      <div class="section-head">
+        <h2 id="included-heading">2. What This Single Package Installs</h2>
+        <p>Every tool installed by <code>install_linux.sh</code> is open-source / free for scientific use — zero commercial license barriers.</p>
+      </div>
+      <div class="card table-scroll" style="max-height:none">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Software</th>
+              <th scope="col">Version / Source</th>
+              <th scope="col">Role in Pipeline</th>
+              <th scope="col">License</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>GNINA</strong></td><td>v1.3 Linux binary (GitHub Releases)</td><td>Deep-learning CNN docking &amp; pose rescoring</td><td>Apache-2.0 / GPL-2.0</td></tr>
+            <tr><td><strong>AutoDock Vina</strong></td><td>v1.2.7 Linux x86_64 (GitHub Releases)</td><td>Classical docking engine &amp; empirical fallback</td><td>Apache-2.0</td></tr>
+            <tr><td><strong>OpenBabel</strong></td><td>Distribution <code>apt</code> package</td><td>Receptor/ligand PDBQT, SDF, MOL2 conversion</td><td>GPL-2.0</td></tr>
+            <tr><td><strong>RDKit</strong></td><td>PyPI (inside <code>~/gnina-md-env</code>)</td><td>3D conformers, Ro5/Veber/Egan, QED, PAINS/Brenk</td><td>BSD-3-Clause</td></tr>
+            <tr><td><strong>Biopython + SciPy Stack</strong></td><td><code>biopython</code>, <code>numpy</code>, <code>pandas</code>, <code>scipy</code>, <code>requests</code></td><td>Structure handling, scoring &amp; CSV/JSON reporting</td><td>BSD / Biopython</td></tr>
+            <tr><td><strong>Open-Source PyMOL</strong></td><td>Distribution <code>apt</code> package (optional)</td><td>Local 3D pocket &amp; H-bond inspection (<code>view_complex.pml</code>)</td><td>Open-Source PyMOL License</td></tr>
+            <tr><td><strong>GROMACS</strong></td><td>Distribution <code>apt</code> package (optional)</td><td>Run CHARMM-GUI prepared MD simulations</td><td>LGPL-2.1</td></tr>
+            <tr><td><strong>3Dmol.js &amp; Mol*</strong></td><td>Web browser / sidecar (no install)</td><td>Zero-install interactive 3D complex viewing</td><td>BSD-3-Clause / MIT</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- WINDOWS WSL2 + DOCKER -->
+    <section id="windows-wsl" class="section-block" aria-labelledby="wsl-heading">
+      <div class="section-head">
+        <h2 id="wsl-heading">3. Windows Users (Run Native GNINA via WSL2)</h2>
+        <p>Install Ubuntu under WSL2 once, then run the exact same single-go Linux installer above.</p>
+      </div>
+      <div class="card">
+        <pre class="code-block" tabindex="0"># In Windows PowerShell (Administrator):
+wsl --install -d Ubuntu
+
+# Inside the Ubuntu terminal:
+curl -fsSL https://YOUR-DOMAIN/install_linux.sh | bash
+source ~/gnina-md-env/bin/activate
+python3 app.py</pre>
+      </div>
+    </section>
+
+    <section id="docker" class="section-block" aria-labelledby="docker-heading">
+      <div class="section-head">
+        <h2 id="docker-heading">4. Containerized Run (Docker / Google Cloud Run)</h2>
+        <p>Prefer zero host changes? Build and run the full studio container with GNINA, Vina, OpenBabel, and RDKit pre-installed.</p>
+      </div>
+      <div class="card">
+        <pre class="code-block" tabindex="0">docker build -t gnina-md-studio .
+docker run --rm -p 8765:8765 gnina-md-studio
+# Open http://localhost:8765/ in your browser</pre>
+      </div>
+    </section>
+
+    <!-- PUBLISH BUNDLE -->
+    <section id="publish" class="section-block" aria-labelledby="publish-heading">
+      <div class="section-head">
+        <h2 id="publish-heading">5. Publishing Your Live Public Link</h2>
+        <p>All static files (<code>index.html</code>, <code>install.html</code>, <code>install_linux.sh</code>, <code>styles.css</code>, <code>app.js</code>, <code>references.json</code>, and latest report) are packaged into <code>public/</code> with <code>firebase.json</code> ready to deploy.</p>
+      </div>
+      <div class="card">
+        <div class="code-toolbar">
+          <span class="code-label">Deploy to Firebase Hosting (after installing Node.js / Firebase CLI)</span>
+        </div>
+        <pre class="code-block" tabindex="0">python build_publish.py
+npx -y firebase-tools@latest login
+npx -y firebase-tools@latest deploy --only hosting --project YOUR_FIREBASE_PROJECT_ID</pre>
+        <p class="env-note" style="margin-top:0.6rem">
+          Once deployed, update <code>https://YOUR-DOMAIN/install_linux.sh</code> to your live Hosting URL (e.g., <code>https://your-project.web.app/install_linux.sh</code>).
+          Static hosting also works directly on <strong>GitHub Pages</strong>, <strong>Cloudflare Pages</strong>, or <strong>Netlify</strong> by pointing to the generated <code>public/</code> directory.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <p>GNINA-to-MD Scientific Studio · Single-Go Linux Setup · 100% Open-Access Scientific Stack</p>
+  </footer>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("btnThemeToggle");
+      btn.addEventListener("click", () => {
+        const html = document.documentElement;
+        const dark = html.getAttribute("data-theme") === "dark";
+        html.setAttribute("data-theme", dark ? "light" : "dark");
+        btn.setAttribute("aria-pressed", String(!dark));
+        document.getElementById("themeLabel").textContent = dark ? "Dark mode" : "Light mode";
+      });
+
+      // Automatically match live origin & subpath (works on localhost, GitHub Pages, and Firebase Hosting)
+      if (window.location.href.startsWith("http")) {
+        const scriptUrl = new URL("install_linux.sh", window.location.href).href;
+        document.getElementById("oneLiner").textContent = `curl -fsSL ${scriptUrl} | bash`;
+      }
+
+      document.getElementById("btnCopyOneLiner").addEventListener("click", async () => {
+        const txt = document.getElementById("oneLiner").textContent;
+        await navigator.clipboard.writeText(txt);
+        const banner = document.getElementById("statusBanner");
+        banner.hidden = false;
+        banner.className = "status-banner success";
+        banner.textContent = "One-line Linux install command copied to clipboard.";
+      });
+    })();
+  </script>
+</body>
+</html>

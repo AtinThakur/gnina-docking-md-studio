@@ -1,0 +1,6 @@
+PyMOL License Notification
+==========================
+Timestamp: 2026-12-27T15:39:00+05:30
+Notice: Generated PyMOL visualization scripts (pymol_complex_viewer.py / view_complex.pml)
+may be run with Open-Source PyMOL or licensed Schrödinger PyMOL.
+Please review the PyMOL license terms at https://www.pymol.org/ before use or redistribution.
