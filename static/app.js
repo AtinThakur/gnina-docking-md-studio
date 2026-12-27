@@ -6,9 +6,11 @@
  * - Offline 3D receptor-ligand complex preview (HTML5 Canvas)
  */
 
+// Firebase Hosting (.web.app / .firebaseapp.com) proxies /api/** directly to live Google Cloud Run!
+// GitHub Pages / Netlify static mirrors remain in static demo mode unless paired with a backend.
 const IS_STATIC_HOST =
   typeof window !== "undefined" &&
-  (/\.(web\.app|firebaseapp\.com|github\.io|netlify\.app|pages\.dev)$/i.test(window.location.hostname));
+  (/\.(github\.io|netlify\.app|pages\.dev)$/i.test(window.location.hostname));
 
 const state = {
   report: null,
