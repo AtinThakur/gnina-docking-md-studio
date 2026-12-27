@@ -24,7 +24,7 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -117,6 +117,36 @@
         <p class="env-note" id="envNote">
           If <code>gnina</code> is not installed on Windows, real 3D docking falls back transparently to AutoDock Vina v1.2.7 while generating a ready-to-run <code>gnina_protocol.sh</code> script for Linux/WSL/Docker.
         </p>
+      </div>
+    </section>
+
+    <!-- Tier Pricing & Live Compute Cost Card -->
+    <section id="section-pricing" class="section-block" aria-labelledby="pricing-heading" style="margin-top:1.25rem">
+      <div class="tier-grid">
+        <article class="card tier-card tier-free">
+          <div class="tier-head">
+            <span class="badge badge-success">Option A · Free</span>
+            <strong class="tier-price">$0.00</strong>
+          </div>
+          <h3>AutoDock Vina v1.2.7 (CPU)</h3>
+          <p class="card-help" style="margin-bottom:0.5rem">Zero-Prep PDB ID + PubChem CID / SMILES, auto pocket-box math, real 3D docking, RDKit ADMET feasibility, 3Dmol.js viewer, CHARMM-GUI &amp; Open-Source PyMOL scripts.</p>
+          <p class="env-note">Powered by Cloud Run Always Free tier (`2 vCPU / 2 GiB`, scales to `0` when idle).</p>
+          <button type="button" class="btn-secondary btn-sm" id="btnPickFree" style="margin-top:0.75rem">Use Free Tier (Option A)</button>
+        </article>
+
+        <article class="card tier-card tier-pro">
+          <div class="tier-head">
+            <span class="badge badge-info">Option B · Pro (2× Compute Cost)</span>
+            <strong class="tier-price" id="proPriceEstimate">$0.028 <span class="opt">/ est. run</span></strong>
+          </div>
+          <h3>GNINA v1.3 Deep-Learning CNN</h3>
+          <p class="card-help" style="margin-bottom:0.5rem">Adds true <code>CNNscore</code>, <code>CNNaffinity</code> &amp; <code>CNN_VS</code> scoring via <code>gnina/gnina:latest</code> (4 vCPU / 8 GiB, <code>--no_gpu</code> CPU or GPU).</p>
+          <p class="env-note" id="proCostBreakdown">Raw GCP est.: $0.0139 × 2.0 markup = <strong>$0.0278 / run</strong> (us-central1 request-based billing). Recommended billing: <strong>$5 prepaid credit packs via Stripe</strong>.</p>
+          <div class="tile-actions" style="margin-top:0.75rem">
+            <button type="button" class="btn-primary btn-sm" id="btnPickPro">Select Pro GNINA (2× Cost)</button>
+            <button type="button" class="btn-outline btn-sm" id="btnCheckoutPro">Card Billing Setup (Stripe)</button>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -561,6 +591,6 @@
   </footer>
 
   <script src="https://3Dmol.org/build/3Dmol-min.js" defer></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

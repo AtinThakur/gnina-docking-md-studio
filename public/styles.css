@@ -431,8 +431,17 @@ tbody tr.top-row { background: var(--primary-soft); font-weight: 600; }
   border-top: 1px solid var(--border); font-size: 0.84rem;
 }
 
+/* Tier Pricing Cards */
+.tier-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
+.tier-card { border-top: 4px solid var(--border); }
+.tier-free { border-top-color: var(--success); }
+.tier-pro { border-top-color: var(--primary); }
+.tier-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.45rem; }
+.tier-price { font-size: 1.35rem; font-weight: 800; color: var(--text); }
+.tier-card h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+
 @media (max-width: 980px) {
-  .hero, .form-grid, .results-split, .server-grid { grid-template-columns: 1fr; }
+  .hero, .form-grid, .results-split, .server-grid, .tier-grid { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .field-row.three { grid-template-columns: 1fr 1fr; }
 }

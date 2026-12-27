@@ -16,6 +16,7 @@ import argparse
 import base64
 import json
 import mimetypes
+import os
 import re
 import traceback
 import urllib.parse
@@ -44,6 +45,55 @@ STATIC_DIR = BASE_DIR / "static"
 UPLOADS_DIR = BASE_DIR / "uploads"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# Verified Google Cloud Run request-based billing rates (us-central1, Tier 1)
+PRICING_CONFIG: Dict[str, Any] = {
+    "currency": "USD",
+    "region": "us-central1",
+    "vcpu_per_sec_usd": 0.000024,
+    "gib_per_sec_usd": 0.0000025,
+    "request_per_million_usd": 0.40,
+    "free_tier": {
+        "name": "Option A — Free (AutoDock Vina v1.2.7)",
+        "engine": "vina",
+        "vcpu": 2,
+        "memory_gib": 2,
+        "user_price_usd": 0.0,
+        "monthly_free_allowance": "180,000 vCPU-s & 360,000 GiB-s / month on GCP Always Free",
+    },
+    "pro_tier": {
+        "name": "Option B — Pro (GNINA v1.3 Deep-Learning CNN)",
+        "engine": "gnina",
+        "vcpu": 4,
+        "memory_gib": 8,
+        "est_seconds_per_run_exh8": 120,
+        "markup_multiplier": 2.0,
+        "stripe_credit_pack_usd": 5.0,
+    },
+}
+
+
+def estimate_run_cost(num_ligands: int = 1, num_runs: int = 1, exhaustiveness: int = 8) -> Dict[str, Any]:
+    pro = PRICING_CONFIG["pro_tier"]
+    rate_per_sec = pro["vcpu"] * PRICING_CONFIG["vcpu_per_sec_usd"] + pro["memory_gib"] * PRICING_CONFIG["gib_per_sec_usd"]
+    work_factor = max(1, num_ligands) * max(1, num_runs) * max(0.25, exhaustiveness / 8.0)
+    est_seconds = pro["est_seconds_per_run_exh8"] * work_factor
+    raw_cloud_cost = est_seconds * rate_per_sec + (PRICING_CONFIG["request_per_million_usd"] / 1_000_000.0)
+    billed_price_2x = raw_cloud_cost * pro["markup_multiplier"]
+    return {
+        "num_ligands": num_ligands,
+        "num_runs": num_runs,
+        "exhaustiveness": exhaustiveness,
+        "free_tier_price_usd": 0.0,
+        "pro_est_seconds": round(est_seconds, 1),
+        "pro_raw_gcp_cost_usd": round(raw_cloud_cost, 4),
+        "pro_user_price_2x_usd": round(billed_price_2x, 4),
+        "markup_multiplier": pro["markup_multiplier"],
+        "stripe_configured": bool(os.environ.get("STRIPE_SECRET_KEY")),
+        "gnina_pro_url_configured": bool(os.environ.get("GNINA_PRO_API_URL")),
+        "note": "Estimate based on us-central1 request-based Cloud Run rates. Sell prepaid $5 credit packs via Stripe to avoid fixed $0.30/txn card fees.",
+    }
 
 
 def _safe_filename(name: str) -> str:
@@ -111,8 +161,18 @@ class PipelineHTTPHandler(BaseHTTPRequestHandler):
                 "tools": detect_tools(),
                 "default_docking": DEFAULT_DOCKING_INFO,
                 "default_charmm": DEFAULT_CHARMM_OPTIONS,
+                "pricing": PRICING_CONFIG,
+                "stripe_configured": bool(os.environ.get("STRIPE_SECRET_KEY")),
                 "references": load_references(),
             })
+            return
+
+        if path == "/api/pricing":
+            qs = urllib.parse.parse_qs(parsed.query)
+            n_lig = int(qs.get("ligands", ["1"])[0])
+            n_runs = int(qs.get("runs", ["1"])[0])
+            exh = int(qs.get("exhaustiveness", ["8"])[0])
+            self._send_json(estimate_run_cost(n_lig, n_runs, exh))
             return
 
         if path == "/api/latest-report":
@@ -183,6 +243,31 @@ class PipelineHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         try:
+            if parsed.path == "/api/create-checkout-session":
+                body = self._read_json_body()
+                stripe_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+                if not stripe_key:
+                    self._send_json({
+                        "status": "stripe_not_configured",
+                        "message": (
+                            "Billing is not active yet. To charge users 2× compute cost to their card safely "
+                            "(without touching raw card details), connect a Stripe account and set STRIPE_SECRET_KEY "
+                            "on Cloud Run (recommended: $5 prepaid credit packs covering ~150+ GNINA runs)."
+                        ),
+                        "estimate": estimate_run_cost(
+                            int(body.get("num_ligands", 1) or 1),
+                            int(body.get("num_runs", 1) or 1),
+                            int(body.get("exhaustiveness", 8) or 8),
+                        ),
+                    }, status=501)
+                    return
+                # Placeholder hook for live Stripe Checkout API once STRIPE_SECRET_KEY is supplied via Secret Manager
+                self._send_json({
+                    "status": "stripe_ready",
+                    "message": "STRIPE_SECRET_KEY detected; attach stripe SDK & webhook handler to activate live charging.",
+                }, status=200)
+                return
+
             if parsed.path == "/api/run-dummy":
                 body = self._read_json_body()
                 report = run_dummy_test(

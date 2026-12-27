@@ -908,17 +908,72 @@ async function runCustomPipeline(ev) {
 }
 
 /* -------------------------------------------------------------------------
+ * Live Option B (GNINA Pro) 2x Compute Cost Estimator
+ * Rates: Cloud Run us-central1 request-based ($0.000024/vCPU-s, $0.0000025/GiB-s)
+ * ---------------------------------------------------------------------- */
+function updateProCostEstimate() {
+  const exh = Math.max(1, Number($("exhaustiveness")?.value || 8));
+  const runs = Math.max(1, Number($("numRuns")?.value || 1));
+  const ligLines = ($("ligandText")?.value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const fileCount = $("ligandFiles")?.files?.length || 0;
+  const nLig = Math.max(1, ligLines.length + fileCount);
+
+  const vcpu = 4, gib = 8;
+  const ratePerSec = vcpu * 0.000024 + gib * 0.0000025; // $0.000116 / sec
+  const estSec = 120 * nLig * runs * Math.max(0.25, exh / 8.0);
+  const rawUsd = estSec * ratePerSec + 0.40 / 1_000_000;
+  const price2x = rawUsd * 2.0;
+
+  const estEl = $("proPriceEstimate");
+  const brkEl = $("proCostBreakdown");
+  if (estEl) estEl.innerHTML = `$${price2x.toFixed(price2x < 0.1 ? 3 : 2)} <span class="opt">/ est. run</span>`;
+  if (brkEl) {
+    brkEl.innerHTML = `${nLig} lig × ${runs} run(s) × exh ${exh} (~${Math.round(estSec)}s) · Raw GCP est.: <strong>$${rawUsd.toFixed(4)}</strong> × <strong>2.0</strong> markup = <strong>$${price2x.toFixed(4)}</strong> (us-central1). Recommended: <strong>$5 prepaid credit packs via Stripe</strong>.`;
+  }
+}
+
+/* -------------------------------------------------------------------------
  * Init
  * ---------------------------------------------------------------------- */
 document.addEventListener("DOMContentLoaded", async () => {
   initA11yControls();
   initViewerControls();
   updateProtocolPreview();
+  updateProCostEstimate();
   drawComplex();
 
-  ["exhaustiveness", "numRuns", "numModes", "centerX", "centerY", "centerZ", "sizeX", "sizeY", "sizeZ", "useAutobox", "autoboxAdd", "cnnScoring", "cnnModel", "baseSeed", "cpuCount"].forEach((id) => {
-    $(id).addEventListener("input", updateProtocolPreview);
-    $(id).addEventListener("change", updateProtocolPreview);
+  ["exhaustiveness", "numRuns", "numModes", "centerX", "centerY", "centerZ", "sizeX", "sizeY", "sizeZ", "useAutobox", "autoboxAdd", "cnnScoring", "cnnModel", "baseSeed", "cpuCount", "ligandText", "ligandFiles"].forEach((id) => {
+    if (!$(id)) return;
+    $(id).addEventListener("input", () => { updateProtocolPreview(); updateProCostEstimate(); });
+    $(id).addEventListener("change", () => { updateProtocolPreview(); updateProCostEstimate(); });
+  });
+
+  $("btnPickFree")?.addEventListener("click", () => {
+    $("engineSelect").value = "vina";
+    setStatus("Selected Option A (Free Tier — AutoDock Vina v1.2.7, $0.00 / run).", "success");
+    $("section-setup").scrollIntoView({ behavior: "smooth" });
+  });
+  $("btnPickPro")?.addEventListener("click", () => {
+    $("engineSelect").value = "gnina";
+    setStatus("Selected Option B (Pro GNINA v1.3 CNN — 2× estimated compute cost). Requires Pro GNINA backend (`Dockerfile.gnina`) & Stripe billing when enabled.", "info");
+    $("section-setup").scrollIntoView({ behavior: "smooth" });
+  });
+  $("btnCheckoutPro")?.addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/create-checkout-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          num_ligands: Math.max(1, ($("ligandText").value || "").split(/\r?\n/).filter(Boolean).length),
+          num_runs: Number($("numRuns").value || 1),
+          exhaustiveness: Number($("exhaustiveness").value || 8),
+        }),
+      });
+      const data = await res.json();
+      setStatus(data.message || "Stripe billing setup required before live card charging.", data.status === "stripe_ready" ? "success" : "info");
+    } catch (_) {
+      setStatus("Card billing uses Stripe Checkout (`STRIPE_SECRET_KEY` on Cloud Run). Recommended: $5 prepaid credit packs to cover ~150+ GNINA runs.", "info");
+    }
   });
 
   $("btnCopyProtocol").addEventListener("click", async () => {
